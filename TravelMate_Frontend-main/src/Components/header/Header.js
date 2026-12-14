@@ -1,59 +1,45 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import "./Header.css";
-const Header = () => {
-  return (
-    <header className="custom-header navbar navbar-expand-lg navbar-light">
-      <div className="container-fluid">
-        <div className="navbar-brand logo">
-          <img
-            src="/images/logo_main.png"
-            alt="TravelMate"
-            className="logo-img"
-          />
-        </div>
-        <div className="title">
-          <p>Your Personal Travel Guide</p>
-        </div>
 
-        <div className="d-flex align-items-center">
-          <button className="btn btn-outline-primary me-2">Register</button>
-          <button className="btn btn-primary me-2">Login</button>
-          <div className="form-check form-switch me-3">
-            <input
-              className="form-check-input"
-              type="checkbox"
-              id="darkModeSwitch"
-            />
-          </div>
-          <div className="dropdown">
-            <button
-              className="btn btn-secondary dropdown-toggle"
-              type="button"
-              id="languageDropdown"
-              data-bs-toggle="dropdown"
-              aria-expanded="false"
-            >
-              EN
-            </button>
-            <ul className="dropdown-menu" aria-labelledby="languageDropdown">
-              <li>
-                <button className="dropdown-item" type="button">
-                  EN
-                </button>
-              </li>
-              <li>
-                <button className="dropdown-item" type="button">
-                  ES
-                </button>
-              </li>
-              <li>
-                <button className="dropdown-item" type="button">
-                  FR
-                </button>
-              </li>
-            </ul>
-          </div>
-        </div>
+// Shared floating glass navigation bar (used on every page).
+// The switch toggles dark mode and remembers the choice in localStorage.
+const THEME_KEY = "travelmate-theme";
+
+const Header = () => {
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved) return saved === "dark";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    localStorage.setItem(THEME_KEY, dark ? "dark" : "light");
+  }, [dark]);
+
+  return (
+    <header className="nav-glass glass">
+      <Link to="/" className="nav-brand" aria-label="TravelMate home">
+        <img src="/images/logo_main.png" alt="TravelMate" className="nav-logo" />
+      </Link>
+
+      <p className="nav-title">Your Personal Travel Guide</p>
+
+      <div className="nav-actions">
+        <button type="button" className="btn-glass">Register</button>
+        <button type="button" className="btn-accent">Login</button>
+        <button
+          type="button"
+          className="theme-toggle"
+          role="switch"
+          aria-checked={dark}
+          aria-label="Dark mode"
+          title={dark ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={() => setDark((d) => !d)}
+        >
+          <span className="theme-toggle-knob" aria-hidden="true">{dark ? "☾" : "☀"}</span>
+        </button>
       </div>
     </header>
   );

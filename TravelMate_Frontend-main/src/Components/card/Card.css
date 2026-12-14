@@ -1,84 +1,148 @@
-/* Card.css */
-.card {
-  background-color: white;
-  padding: 20px;
-  border-radius: 8px;
-  border: 1px solid #ddd;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-  width: 250px;
-  height: 430px; /* Fixed height */
-  overflow: hidden;
-  text-align: left;
-}
-
-.card img {
-  width: 100%;
-  height: 150px;
-  object-fit: cover;
-  border-radius: 5px;
-  margin-bottom: 15px;
-}
-
-.card h3 {
-  margin: 0 0 10px;
-  font-size: 1.2rem;
-}
-
-.card p {
-  margin: 0;
-  font-size: 0.9rem;
-  color: #555;
-}
-
-.card-content {
+/* Place card (selection page) */
+.place-card {
+  display: flex;
+  flex-direction: column;
+  width: 268px;
+  height: 440px;
   padding: 10px;
+  border-radius: var(--radius-xl);
+  text-align: left;
+  transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.3s ease;
 }
 
-.desc {
-  height: 100px;
-  overflow-y: scroll;
+.place-card:hover {
+  transform: translateY(-4px);
+}
+
+.place-card.selected {
+  border-color: rgba(129, 140, 248, 0.9);
+  box-shadow: var(--glass-highlight), 0 0 0 3px rgba(99, 102, 241, 0.35),
+    0 18px 40px -14px rgba(79, 70, 229, 0.55);
+}
+
+.place-card-media {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.place-card-media img {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.place-card-rating {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(20, 20, 35, 0.38);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.place-card-rating span {
+  color: var(--star);
+}
+
+.place-card-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 8px 4px;
+  overflow-y: auto;
   scrollbar-width: none;
 }
 
+.place-card-body::-webkit-scrollbar {
+  display: none;
+}
+
+.place-card-title {
+  margin: 0 0 6px;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.place-card-address {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--ink-3);
+}
+
+/* Why the knowledge graph recommends this place */
+.place-card .why {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(45, 212, 191, 0.3);
+  background: var(--mint-soft);
+  color: var(--mint);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.place-card-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 4px 4px;
+}
+
+.details-button {
+  flex: 0 0 auto;
+  min-height: 38px;
+  padding: 8px 16px;
+}
+
+/* "Add to visit" pill: the checkbox stays for keyboard/screen readers, visually hidden */
 .select-place {
+  position: relative;
+  flex: 1;
   display: flex;
   align-items: center;
-  margin-top: 10px;
+  justify-content: center;
+  min-height: 38px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.92rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, box-shadow 0.25s;
+}
+
+html[data-theme="dark"] .select-place {
+  color: #c7d2fe;
 }
 
 .select-place input {
-  margin-right: 8px;
-}
-.rating {
-  display: flex;
-}
-.rating p{
-  padding-right: 10px;
-}
-.star {
-  font-size: 50px;
-  color: gold;
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
 }
 
-.details-button{
-  background-color: #fff;
-  border: 2px solid gold;
-  color: black;
-  padding: 5px 10px;
-  text-align: center;
-  text-decoration: none;
-  display: inline-block;
-  font-size: 16px;
-  margin: 4px 2px;
-  cursor: pointer;
-  border-radius: 5px;
+.select-place.on {
+  background: var(--accent-gradient);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px -8px rgba(91, 33, 182, 0.7);
 }
-/* Why the knowledge graph recommends this place */
-.card p.why {
-  margin-top: 8px;
-  padding: 6px 8px;
-  font-size: 0.8rem;
-  color: #2f5d3a;
-  background-color: #eef7f0;
-  border-radius: 6px;
+
+html[data-theme="dark"] .select-place.on {
+  color: #ffffff;
+}
+
+.select-place:focus-within {
+  box-shadow: var(--focus-ring);
 }

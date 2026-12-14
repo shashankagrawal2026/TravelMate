@@ -1,168 +1,159 @@
+/* One stop of the itinerary (glass card) */
 .cards-container {
   display: flex;
-  background-color: #fff;
   flex-direction: column;
-  gap: 30px;
-  padding: 20px;
-  width: 90%;
-  margin: 0 auto;
-  border-radius: 12px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  gap: 20px;
 }
 
 .event-card {
   display: flex;
-  border-radius: 12px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+  min-height: 230px;
+  padding: 10px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  transition: all 0.3s ease-in-out;
-  height: auto;
-  min-height: 220px;
+  text-align: left;
+  transition: transform 0.3s cubic-bezier(0.34, 1.4, 0.64, 1), box-shadow 0.3s ease;
 }
 
 .event-card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+  transform: translateY(-3px);
 }
 
 .event-card-image {
   position: relative;
   flex: 0 0 300px;
   overflow: hidden;
+  border-radius: var(--radius-lg);
 }
 
 .event-card-image img {
   width: 100%;
   height: 100%;
+  min-height: 210px;
   object-fit: cover;
-  transition: transform 0.5s ease;
+  transition: transform 0.6s ease;
 }
 
 .event-card:hover .event-card-image img {
-  transform: scale(1.05);
+  transform: scale(1.04);
 }
 
 .event-number {
   position: absolute;
-  top: 15px;
-  left: 15px;
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, #4e54c8, #8f94fb);
-  color: white;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 18px;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  background: rgba(20, 20, 35, 0.38);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1rem;
 }
 
 .event-card-content {
   flex: 1;
-  padding: 25px;
   display: flex;
   flex-direction: column;
+  padding: 18px 22px 14px;
+  min-width: 0;
 }
 
 .event-card-title {
-  margin: 0 0 15px 0;
-  color: #333;
-  font-size: 24px;
-  font-weight: 700;
-  position: relative;
-  padding-bottom: 12px;
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+  font-weight: 750;
 }
 
-.event-card-title::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 60px;
-  height: 3px;
-  background: linear-gradient(90deg, #4e54c8, #8f94fb);
-  border-radius: 3px;
-}
-
-.event-card-description {
-  margin-bottom: 20px;
-  color: #555;
-  font-size: 15px;
-  line-height: 1.6;
+.event-card-description p {
+  margin: 0 0 16px;
+  color: var(--ink-2);
+  font-size: 0.97rem;
+  line-height: 1.55;
 }
 
 .event-card-details {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 15px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 .detail-item {
   display: flex;
   align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-thin);
 }
 
 .detail-icon {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 12px;
-  font-size: 18px;
-  color: #4e54c8;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 1.05rem;
 }
 
 .detail-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .detail-label {
-  font-size: 13px;
-  color: #888;
-  margin-bottom: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-3);
 }
 
 .detail-value {
-  font-size: 15px;
-  color: #333;
-  font-weight: 500;
+  font-size: 0.93rem;
+  font-weight: 550;
+  color: var(--ink);
 }
 
 .event-card-notes {
   margin-top: auto;
-  padding-top: 15px;
-  border-top: 1px solid #eee;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(251, 146, 60, 0.3);
+  background: rgba(251, 146, 60, 0.12);
 }
 
 .event-card-notes h4 {
-  font-size: 16px;
-  color: #4e54c8;
-  margin: 0 0 8px 0;
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--peach);
 }
 
 .event-card-notes p {
-  font-size: 14px;
-  color: #666;
+  margin: 0;
+  font-size: 0.9rem;
   line-height: 1.5;
-  font-style: italic;
+  color: var(--ink-2);
 }
 
-/* Responsive adjustments */
 @media (max-width: 768px) {
   .event-card {
     flex-direction: column;
   }
-  
   .event-card-image {
     flex: 0 0 200px;
-  }
-  
-  .cards-container {
-    width: 95%;
   }
 }

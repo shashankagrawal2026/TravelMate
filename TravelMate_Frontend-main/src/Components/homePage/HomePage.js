@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
-import { BrowserRouter as Router, Routes, Route, useNavigate } from 'react-router-dom';
-import "../../styles.css";
+import React, { useState } from "react";
+import { useNavigate } from 'react-router-dom';
 import "./HomePage.css";
 import Header from "../header/Header";
 import TextBox from "../textBox/TextBox";
+
 const HomePage = () => {
     const navigate = useNavigate();
 
@@ -20,7 +20,6 @@ const HomePage = () => {
         setUserData(newUserData);
     };
 
-
     // Function to navigate with state
     const goToPlaceSelector = () => {
         navigate('/place-selector', {
@@ -31,11 +30,14 @@ const HomePage = () => {
     };
     return (
         <>
-            <div className="banner-text">
-                <Header />
-                <TextBox updateUserData={updateUserData} />
-                <button onClick={goToPlaceSelector} className="btn btn-primary">Recommend Places</button>
-            </div>
+            <Header />
+            <main className="page home">
+                <TextBox updateUserData={updateUserData}>
+                    <button type="button" onClick={goToPlaceSelector} className="btn-accent btn-lg recommend-btn">
+                        Recommend places <span aria-hidden="true">→</span>
+                    </button>
+                </TextBox>
+            </main>
         </>
     );
 };

@@ -1,12 +1,36 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Card from "../card/Card";
-import "../../styles.css";
 import "./PlaceSelector.css";
 import Modal from "../modal/Modal";
 import KnowledgeGraph from "../knowledgeGraph/KnowledgeGraph";
+import Header from "../header/Header";
 
 let API_KEY = process.env.REACT_APP_MAPS_API_KEY;
+
+// Map shown in the Details popup.
+// With REACT_APP_MAPS_API_KEY set (and "Maps Embed API" enabled for it): Google's map.
+// Without a key: an OpenStreetMap map with a pin, which needs no key.
+const mapEmbedUrl = (place) => {
+    const query = encodeURIComponent(`${place.name}, ${place.formatted_address || ""}`);
+    if (API_KEY) {
+        return `https://www.google.com/maps/embed/v1/place?key=${API_KEY}&q=${query}`;
+    }
+    const loc = (place.geometry && place.geometry.location) || {};
+    if (loc.lat == null || loc.lng == null) {
+        return `https://www.openstreetmap.org/export/embed.html?layer=mapnik&query=${query}`;
+    }
+    const d = 0.006;   // about 600 m around the place
+    const bbox = [loc.lng - d, loc.lat - d, loc.lng + d, loc.lat + d].join(",");
+    return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${loc.lat},${loc.lng}`;
+};
+
+// A normal Google Maps link (no key needed), opening the exact place when we have its id
+const googleMapsLink = (place) => {
+    const query = encodeURIComponent(`${place.name}, ${place.formatted_address || ""}`);
+    const id = place.place_id ? `&query_place_id=${encodeURIComponent(place.place_id)}` : "";
+    return `https://www.google.com/maps/search/?api=1&query=${query}${id}`;
+};
 const PlaceSelector = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -165,40 +189,22 @@ const PlaceSelector = () => {
     };
 
     return (
-        <div className="stylecontainer" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <header className="custom-header-places navbar navbar-expand-lg navbar-light">
-                <div className="container-fluid">
-                    <div className="navbar-brand logo">
-                        <img
-                            src="/images/logo_main.png"
-                            alt="TravelMate"
-                            className="logo-img"
-                        />
-                    </div>
-                    <div className="title">
-                        <p>Your Personal Travel Guide</p>
-                    </div>
-
-                    <div className="d-flex align-items-center">
-                        <button className="btn btn-outline-primary me-2">Register</button>
-                        <button className="btn btn-primary me-2">Login</button>
-                        <div className="form-check form-switch me-3">
-                            <input
-                                className="form-check-input"
-                                type="checkbox"
-                                id="darkModeSwitch"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </header>
-
-            <main className="places-list">
+        <>
+            <Header />
+            <main className="page places-page">
                 {isLoading ? (
-                    <img src="images/loading-animation.svg" alt="Loading..." style={{height:500, opacity:0.8}}/>
+                    <div className="loading-panel glass" role="status">
+                        <div className="loading-orb" aria-hidden="true" />
+                        <p>Finding the best places{userData && userData.destination ? ` in ${userData.destination}` : ""}…<br />
+                            <small>A new city can take a few minutes while its knowledge graph is built.</small></p>
+                    </div>
                 ) : (
                     <>
-                    <div className="kg-controls">
+                    <h1 className="page-title">
+                        Places in <span className="text-gradient">{userData && userData.destination}</span>
+                    </h1>
+                    <p className="page-subtitle">Pick the places you'd love to visit. We re-rank the rest as you go.</p>
+                    <div className="kg-controls glass">
                     <div className="view-switch" role="tablist" aria-label="How to show the places">
                         <button type="button" role="tab" aria-selected={view === "cards"}
                             className={view === "cards" ? "active" : ""} onClick={() => setView("cards")}>
@@ -217,12 +223,12 @@ const PlaceSelector = () => {
                     )}
                     </div>
                     {suggestions.length > 0 && (
-                        <div className="suggestions" aria-live="polite">
+                        <div className="suggestions glass" aria-live="polite">
                             <p className="suggestions-title">Suggested next, based on your picks and interests</p>
                             <ul>
                                 {suggestions.map((p) => (
                                     <li key={p.place_id}>
-                                        <button type="button" onClick={() => handleSelectPlace(p.place_id)}>Add</button>
+                                        <button type="button" className="btn-glass" onClick={() => handleSelectPlace(p.place_id)}>＋ Add</button>
                                         <b>{p.name}</b>
                                         <span>{p.kg.explanation.text}</span>
                                     </li>
@@ -242,7 +248,7 @@ const PlaceSelector = () => {
                     ) : (
                     <div className="card-container">
                         {places.length === 0 ? (
-                            <p>No places found.</p>
+                            <p className="empty-state glass">No places found.</p>
                         ) : (
                             places.map((place) => {
                                 let photoReference = "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRq7tDgp_TYwdGlzX5KjF8KTQzJh8zQp6ow2g&s";
@@ -275,14 +281,17 @@ const PlaceSelector = () => {
                 <Modal isOpen={isModalOpen} onClose={closeModal}>
                     {modalContent && (
                         <div>
-                            <h2><b>{modalContent.name}</b></h2>
-                            <p><b>Address:</b> {modalContent.formatted_address}</p>
-                            <div className="rating">
-                                <p>Rated {modalContent.rating}/5</p>
-                                <img src="https://cdn-icons-png.flaticon.com/512/276/276020.png" style={{height:"20px", width: "20px", marginRight:"10px"}}/>
-                                <p> by {modalContent.user_ratings_total} people.</p>
+                            <h2>{modalContent.name}</h2>
+                            <p>{modalContent.formatted_address}</p>
+                            <p className="modal-rating">
+                                <span className="star" aria-hidden="true">★</span> <b>{modalContent.rating}</b>/5
+                                <span className="muted"> · {modalContent.user_ratings_total} reviews</span>
+                            </p>
+                            <div className="tag-list">
+                                {(modalContent.types || [])
+                                    .filter((t) => !["point_of_interest", "establishment"].includes(t))
+                                    .map((t) => <span key={t} className="tag">{t.replace(/_/g, " ")}</span>)}
                             </div>
-                            <p>Known For: {(modalContent.types || []).join(", ")}</p>
                             {modalContent.kg && modalContent.kg.explanation && (
                                 <div className="why-details">
                                     <p><b>Why we recommend it</b> (interest: "{modalContent.kg.explanation.interest}")</p>
@@ -298,28 +307,38 @@ const PlaceSelector = () => {
                             )}
 
                             <iframe
-                                width="450"
-                                height="300"
+                                title={`Map of ${modalContent.name}`}
                                 frameBorder="0"
                                 referrerPolicy="no-referrer-when-downgrade"
-                                src={`https://www.google.com/maps/embed/v1/place?key=${process.env.REACT_APP_MAPS_API_KEY}&q=${encodeURIComponent(modalContent.formatted_address)}`}
+                                src={mapEmbedUrl(modalContent)}
                                 allowFullScreen>
                             </iframe>
+                            <p className="map-link">
+                                <a href={googleMapsLink(modalContent)} target="_blank" rel="noopener noreferrer">
+                                    Open in Google Maps
+                                </a>
+                            </p>
                         </div>
                     )}
                 </Modal>
 
-                <div className="event-planner-section">
-                    <button
-                        className={`event-planner-btn ${selectedPlacesIds.length < 1 ? "disabled" : ""}`}
-                        onClick={handleItineraryPlannerClick}
-                        disabled={selectedPlacesIds.length < 1}
-                    >
-                        Itinerary Planner
-                    </button>
-                </div>
+                {!isLoading && (
+                    <div className="trip-bar glass" role="region" aria-label="Your trip">
+                        <span className="trip-count">
+                            <b>{selectedPlacesIds.length}</b> {selectedPlacesIds.length === 1 ? "place" : "places"} in your trip
+                        </span>
+                        <button
+                            type="button"
+                            className="btn-accent"
+                            onClick={handleItineraryPlannerClick}
+                            disabled={selectedPlacesIds.length < 1}
+                        >
+                            Plan my itinerary <span aria-hidden="true">→</span>
+                        </button>
+                    </div>
+                )}
             </main>
-        </div>
+        </>
     );
 };
 

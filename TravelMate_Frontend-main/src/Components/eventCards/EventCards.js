@@ -49,9 +49,10 @@ const EventCards = ({ locations, indexPrint, selectedPlaces }) => {
           const formattedName = encodeURIComponent(location.name.toLowerCase().replace(/\s+/g, '-'));
           imageUrl = `/api/placeholder/400/320?text=${formattedName}`;
         }
-        console.log(indexPrint)
+        // The planner may name the field either way
+        const activity = location.famous_activity || location["Famous Activity"];
         return (
-          <div className="event-card" key={index}>
+          <article className="event-card glass" key={index}>
             <div className="event-card-image">
               <img src={imageUrl} alt={location.name} />
               <div className="event-number">{indexPrint + 1}</div>
@@ -89,12 +90,12 @@ const EventCards = ({ locations, indexPrint, selectedPlaces }) => {
                   </div>
                 </div>
                 
-                {location.famous_activity && (
+                {activity && (
                   <div className="detail-item">
                     <div className="detail-icon">🎯</div>
                     <div className="detail-text">
                       <span className="detail-label">Activity:</span>
-                      <span className="detail-value">{location.famous_activity}</span>
+                      <span className="detail-value">{activity}</span>
                     </div>
                   </div>
                 )}
@@ -107,7 +108,7 @@ const EventCards = ({ locations, indexPrint, selectedPlaces }) => {
                 </div>
               )}
             </div>
-          </div>
+          </article>
         );
       })}
     </div>

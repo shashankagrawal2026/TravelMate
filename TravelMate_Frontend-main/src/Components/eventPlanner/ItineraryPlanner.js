@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import Header from "../header/Header";
 import EventCards from "../eventCards/EventCards";
 import './ItineraryPlanner.css';
 
@@ -65,104 +66,43 @@ const ItineraryPlanner = () => {
   }, []); // Empty dependency array to run only once when mounted
 
   return (
-    <div className="event-planner-container">
-      <header className="custom-header-event navbar navbar-expand-lg navbar-light sticky-top">
-        <div className="container-fluid">
-          <div className="navbar-brand logo">
-            <img
-              src="/images/logo_main.png"
-              alt="TravelMate"
-              className="logo-img"
-            />
-          </div>
-          <div className="title">
-            <p>Your Personal Travel Guide</p>
-          </div>
-
-          <div className="d-flex align-items-center">
-            <button className="btn btn-outline-primary me-2">Register</button>
-            <button className="btn btn-primary me-2">Login</button>
-            <div className="form-check form-switch me-3">
-              <input
-                className="form-check-input"
-                type="checkbox"
-                id="darkModeSwitch"
-              />
-            </div>
-          </div>
-        </div>
-      </header>
-
-      <div className="event-planner-content">
+    <>
+      <Header />
+      <main className="page itinerary-page">
         {isLoading ? (
-          // <div className="loading-container text-center my-5">
-          //   <img
-          //     src="/images/loading.gif"
-          //     alt="Loading..."
-          //     className="loading-animation"
-          //     style={{ width: "100px", height: "100px" }}
-          //   />
-          //   <p className="mt-3">Creating your personalized itinerary...</p>
-          // </div>
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            height: '100vh',  // Full viewport height
-            width: '100%',    // Full width
-        }}>
-            <img src="images/loading-animation.svg" alt="Loading..." style={{ height: 500, opacity: 0.8 }} />
-        </div>
-             
-        ) : (
-          <div className="itinerary-container">
-            <h2 className="text-center mb-4" style={{ color: 'whitesmoke', fontWeight: "bold" }}>Your Travel Itinerary</h2>
-            <div className="itinerary-timeline">
-              {fetchedPlan.map((event, index) => (
-                <div key={index} className="itinerary-item">
-                  <div className="event-card-wrapper">
-                    <div className="event-card">
-                      <EventCards 
-                        locations={[event]} 
-                        indexPrint={index}
-                        selectedPlaces={selectedPlaces} 
-                      />
-                    </div>
-                  </div>
-
-                  {index < fetchedPlan.length - 1 && (
-                    <div className="arrow-container">
-                      <div className="animated-arrow">
-                        <svg width="40" height="100" xmlns="http://www.w3.org/2000/svg">
-                          <defs>
-                            <linearGradient id={`arrowGradient-${index}`} x1="0%" y1="0%" x2="0%" y2="100%">
-                              <stop offset="0%" stopColor="#4e54c8" stopOpacity="0.8">
-                                <animate attributeName="stopOpacity" values="0.8;1;0.8" dur="2s" repeatCount="indefinite" />
-                              </stop>
-                              <stop offset="100%" stopColor="#8f94fb" stopOpacity="0.9">
-                                <animate attributeName="stopOpacity" values="0.9;1;0.9" dur="2s" repeatCount="indefinite" />
-                              </stop>
-                            </linearGradient>
-                          </defs>
-                          <path
-                            d="M20,5 L20,75 M8,65 L20,85 L32,65"
-                            stroke={`url(#arrowGradient-${index})`}
-                            strokeWidth="5"
-                            fill="none"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
+          <div className="loading-panel glass" role="status">
+            <div className="loading-orb" aria-hidden="true" />
+            <p>Planning your days in {userData ? userData.destination : "your destination"}…</p>
           </div>
+        ) : fetchedPlan.length === 0 ? (
+          <div className="itinerary-empty glass">
+            <h2>No itinerary yet</h2>
+            <p>Go back, pick a few places, and we'll plan your days.</p>
+          </div>
+        ) : (
+          <>
+            <header className="itinerary-head">
+              <p className="eyebrow">Your plan</p>
+              <h1 className="page-title">
+                {fetchedPlan.length} stops in <span className="text-gradient">{userData.destination}</span>
+              </h1>
+              <p className="page-subtitle">In visiting order, with timings, transport and tips.</p>
+            </header>
+            <ol className="itinerary-timeline">
+              {fetchedPlan.map((event, index) => (
+                <li key={index} className="itinerary-item">
+                  <EventCards
+                    locations={[event]}
+                    indexPrint={index}
+                    selectedPlaces={selectedPlaces}
+                  />
+                </li>
+              ))}
+            </ol>
+          </>
         )}
-      </div>
-    </div>
+      </main>
+    </>
   );
 };
 

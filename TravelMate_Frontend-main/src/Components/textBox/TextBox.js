@@ -4,7 +4,7 @@ import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import FlexCards from "../flexCards/FlexCards";
 
-const TextBox = ({ updateUserData }) => {
+const TextBox = ({ updateUserData, children }) => {
   const [existing_destinations, setExistingDestinations] = useState([]);
   const [userData, setUserData] = useState({
     source: "",
@@ -116,144 +116,136 @@ const TextBox = ({ updateUserData }) => {
     setShowDropdown(false);
   };
 
-  const parentWidth = window.innerWidth * 0.3;
-  const parentHeight = window.innerHeight * 0.9;
-
   // Get today's date for date picker min date
   const today = new Date();
+  const OTHER = "Other (It may take 3-4 minutes to generate the Graph";
 
   return (
-    <div className="form-section">
-      <div className="form-content" style={{ marginTop: '0px' }}>
-        <h1 className="form-title">Travel Discover</h1>
+    <div className="home-grid">
+      <section className="form-panel glass">
+        <p className="eyebrow">AI travel planner · knowledge graph</p>
+        <h1 className="form-title">
+          Discover your next <span className="text-gradient">journey</span>
+        </h1>
         <p className="form-description">
-          If you are looking for inspiration and authentic holiday experiences
-          tailored to your needs, you've come to the right place.
+          Looking for inspiration and authentic experiences tailored to you?
+          You've come to the right place.
         </p>
-        <div>
-          <label htmlFor="source" className="Form-label">Source Location</label>
-          <input
-            type="text"
-            id="source"
-            className="Form-input"
-            placeholder="Enter the Source"
-            value={userData.source}
-            onChange={(e) => handleInputChange("source", e.target.value)}
-          />
-        </div>
-        <div className="destination-container" style={{ position: "relative" }}>
-          <label htmlFor="destination" className="Form-label">Destination Location</label>
-          <input
-            type="text"
-            id="destination"
-            className="Form-input"
-            placeholder="Enter the Destination"
-            value={userData.destination}
-            onChange={(e) => handleInputChange("destination", e.target.value)}
-            onFocus={() => setShowDropdown(true)}
-          />
-          
-          {showDropdown && filteredDestinations.length > 0 && (
-            <div 
-              ref={dropdownRef}
-              className="destination-dropdown" 
-              style={{
-                position: "absolute",
-                width: "100%",
-                maxHeight: "200px",
-                overflowY: "auto",
-                backgroundColor: "white",
-                border: "1px solid #ddd",
-                borderTop: "none",
-                zIndex: 10,
-                borderRadius: "0 0 4px 4px"
-              }}
-            >
-              {filteredDestinations.map((dest, index) => (
-                <div 
-                  key={index}
-                  className="dropdown-item"
-                  style={{
-                    color: "black",
-                    padding: "8px 12px",
-                    cursor: "pointer",
-                    borderBottom: index !== filteredDestinations.length - 1 ? "1px solid #eee" : "none",
-                    backgroundColor: dest === "Other (It may take 3-4 minutes to generate the Graph" ? "#f8f8f8" : "white"
-                  }}
-                  onClick={() => handleDestinationSelect(dest)}
-                >
-                  {dest}
-                </div>
-              ))}
-            </div>
-          )}
-          
-          {showCustomField && (
-            <div style={{ marginTop: "10px" }}>
-              <label htmlFor="customDestination" className="Form-label">Custom Destination</label>
-              <input
-                type="text"
-                id="customDestination"
-                className="Form-input"
-                placeholder="Enter your custom destination"
-                value={userData.customDestination}
-                onChange={(e) => handleInputChange("customDestination", e.target.value)}
-              />
-            </div>
-          )}
-        </div>
-        <div>
-          <label htmlFor="departureDate" className="Form-label">Departure Date</label>
-          <DatePicker
-            id="departureDate"
-            selected={userData.departureDate}
-            onChange={(date) => handleInputChange("departureDate", date)}
-            placeholderText="Select departure date"
-            className="Form-input"
-            minDate={today}
-          />
+
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="source" className="field-label">From</label>
+            <input
+              type="text"
+              id="source"
+              className="glass-field"
+              placeholder="Where are you starting?"
+              value={userData.source}
+              onChange={(e) => handleInputChange("source", e.target.value)}
+            />
+          </div>
+
+          <div className="field destination-container">
+            <label htmlFor="destination" className="field-label">To</label>
+            <input
+              type="text"
+              id="destination"
+              className="glass-field"
+              placeholder="Where do you want to go?"
+              autoComplete="off"
+              value={userData.destination}
+              onChange={(e) => handleInputChange("destination", e.target.value)}
+              onFocus={() => setShowDropdown(true)}
+            />
+
+            {showDropdown && filteredDestinations.length > 0 && (
+              <div ref={dropdownRef} className="destination-dropdown glass glass-strong" role="listbox">
+                {filteredDestinations.map((dest, index) => (
+                  <div
+                    key={index}
+                    role="option"
+                    aria-selected={dest === userData.destination}
+                    className={`dest-option ${dest === OTHER ? "dest-option-other" : ""}`}
+                    onClick={() => handleDestinationSelect(dest)}
+                  >
+                    {dest === OTHER ? "＋ Somewhere new (building its graph takes 3–4 min)" : dest}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {showCustomField && (
+              <div className="field custom-destination">
+                <label htmlFor="customDestination" className="field-label">New destination</label>
+                <input
+                  type="text"
+                  id="customDestination"
+                  className="glass-field"
+                  placeholder="Type any city"
+                  value={userData.customDestination}
+                  onChange={(e) => handleInputChange("customDestination", e.target.value)}
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="field">
+            <label htmlFor="departureDate" className="field-label">Departure</label>
+            <DatePicker
+              id="departureDate"
+              selected={userData.departureDate}
+              onChange={(date) => handleInputChange("departureDate", date)}
+              placeholderText="Select date"
+              className="glass-field"
+              minDate={today}
+            />
+          </div>
+
+          <div className="field">
+            <label htmlFor="returnDate" className="field-label">Return</label>
+            <DatePicker
+              id="returnDate"
+              selected={userData.returnDate}
+              onChange={(date) => handleInputChange("returnDate", date)}
+              placeholderText="Select date"
+              className="glass-field"
+              minDate={userData.departureDate || today}
+              disabled={!userData.departureDate}
+            />
+          </div>
+
+          <div className="field field-wide">
+            <label htmlFor="budget" className="field-label">Budget</label>
+            <input
+              type="text"
+              id="budget"
+              placeholder="e.g. 20000"
+              className="glass-field"
+              value={userData.budget}
+              onChange={(e) => handleInputChange("budget", e.target.value)}
+            />
+          </div>
+
+          <div className="field field-wide">
+            <label htmlFor="description" className="field-label">Your interests</label>
+            <textarea
+              id="description"
+              placeholder="e.g. Mughal history, street food and photography"
+              className="glass-field field-textarea"
+              value={userData.description}
+              onChange={(e) => handleInputChange("description", e.target.value)}
+            />
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="returnDate" className="Form-label">Return Date</label>
-          <DatePicker
-            id="returnDate"
-            selected={userData.returnDate}
-            onChange={(date) => handleInputChange("returnDate", date)}
-            placeholderText="Select return date"
-            className="Form-input"
-            minDate={userData.departureDate || today}
-            disabled={!userData.departureDate}
-          />
-        </div>
-        <div>
-          <label htmlFor="budget" className="Form-label">Budget</label>
-          <input
-            type="text"
-            id="budget"
-            placeholder="Enter budget"
-            className="Form-input"
-            value={userData.budget}
-            onChange={(e) => handleInputChange("budget", e.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="description" className="Form-label-describe">Your Interests</label>
-          <textarea
-            id="description"
-            placeholder="Describe your interests"
-            className="Form-input"
-            style={{ width: '100%', padding: '8px', boxSizing: 'border-box', height: '100px' }}
-            value={userData.description}
-            onChange={(e) => handleInputChange("description", e.target.value)}
-          />
-        </div>
-      </div>
-      <div className="form-hero">
-        <pre>Don't Have any destination in mind?
-          Let us help you find the best!!</pre>
-        <FlexCards parentWidth={parentWidth} parentHeight={parentHeight} />
-      </div>
+        {children}
+      </section>
+
+      <aside className="hero-panel glass">
+        <p className="eyebrow">No destination in mind?</p>
+        <h2 className="hero-title">Let us inspire you</h2>
+        <FlexCards />
+      </aside>
     </div>
   );
 };

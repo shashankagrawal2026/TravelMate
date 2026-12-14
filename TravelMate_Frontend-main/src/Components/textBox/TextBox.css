@@ -1,55 +1,193 @@
-.form-section {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  text-align: start;
-  height: calc(100% - 96px);
-  color: white;
-}
-.form-title{
-  font-size: 2rem;
-  color: #ffffff;
-  margin: 0;
-  padding: 0;
-}
-.form-description{
-  font-size: 1rem;
-  color: #ffffff;
-  margin: 0;
-  padding: 0;
-}
-.form-content {
-  position: relative;
-  margin-left: 2.5%;
-  max-width: 50%;
-  display: flex;
-  flex-direction: column; /* Stack elements vertically */
-  gap: 1rem; /* Add spacing between elements */
-}
-.form-hero{
-  height: 100%;
-}
-.Form-label {
-  font-size: 1.1rem;
-  color: #ffffff;
-  width: 15rem;
+/* Home page: search form (left) + inspiration panel (right) */
+.home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
 }
 
-.Form-input {
-  font-size: 1rem;
-  border: 1px solid #ffffff;
-  border-radius: 5px;
-  outline: none;
-  background-color: transparent;
-  color: white;
-  width: 15rem;
+.form-panel,
+.hero-panel {
+  padding: 30px 30px 28px;
+  border-radius: var(--radius-xl);
   text-align: left;
-  padding: 5px;
-}
-.Form-input::placeholder {
-  color: #ffffff;
 }
 
-.Form-button:hover {
-  background-color: grey;
+.eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+html[data-theme="dark"] .eyebrow {
+  color: #a5b4fc;
+}
+
+.form-title {
+  margin: 0 0 8px;
+  font-size: clamp(2rem, 3.6vw, 3rem);
+  font-weight: 750;
+  line-height: 1.05;
+}
+
+.form-description {
+  margin: 0 0 22px;
+  max-width: 46ch;
+  color: var(--ink-2);
+  font-size: 1.02rem;
+  line-height: 1.5;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px 16px;
+  margin-bottom: 22px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-wide {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  padding-left: 4px;
+}
+
+.field-textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+/* react-datepicker wraps the input: let it fill the cell */
+.field .react-datepicker-wrapper,
+.field .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+
+/* Destination suggestions */
+.destination-container {
+  position: relative;
+}
+
+.destination-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 50;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--glass-menu);
+}
+
+.dest-option {
+  padding: 10px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.dest-option:hover {
+  background: var(--accent-soft);
+}
+
+.dest-option-other {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+html[data-theme="dark"] .dest-option-other {
+  color: #a5b4fc;
+}
+
+.custom-destination {
+  margin-top: 10px;
+}
+
+/* Inspiration panel */
+.hero-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-title {
+  margin: 0 0 18px;
+  font-size: clamp(1.4rem, 2.2vw, 1.9rem);
+  font-weight: 700;
+}
+
+/* Glass date-picker popup */
+.react-datepicker {
+  font-family: var(--font) !important;
+  border: 1px solid var(--glass-border) !important;
+  border-radius: var(--radius-md) !important;
+  background: var(--glass-strong) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
+}
+
+.react-datepicker__header {
+  background: transparent !important;
+  border-bottom: 1px solid var(--glass-hairline) !important;
+}
+
+.react-datepicker__current-month,
+.react-datepicker__day-name,
+.react-datepicker__day {
+  color: var(--ink) !important;
+}
+
+.react-datepicker__day--disabled {
+  opacity: 0.35;
+}
+
+.react-datepicker__day:hover {
+  border-radius: 50% !important;
+  background: var(--accent-soft) !important;
+}
+
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected {
+  border-radius: 50% !important;
+  background: var(--accent-gradient) !important;
+  color: #ffffff !important;
+}
+
+.react-datepicker__triangle {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .home-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .form-panel,
+  .hero-panel {
+    padding: 22px 18px;
+  }
 }

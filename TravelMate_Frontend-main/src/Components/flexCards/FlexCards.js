@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import "./FlexCards.css";
 
-const FlexCards = ({ parentWidth, parentHeight }) => {
+// Expanding image cards: the selected one grows and shows its caption.
+const FlexCards = () => {
   const [selectedCard, setSelectedCard] = useState(1);
-  parentHeight = parentHeight * 0.5;
   const cards = 
     [
       {
@@ -38,31 +38,26 @@ const FlexCards = ({ parentWidth, parentHeight }) => {
   
 
   return (
-    <div className="suggest-section">
-      <div className="wrapper" style={{ width:parentWidth, height: parentHeight }}>
-      <div className="container">
-        {cards.map((card) => (
-          <div
+    <div className="flex-cards" role="group" aria-label="Destination ideas">
+      {cards.map((card) => {
+        const active = selectedCard === card.id;
+        return (
+          <button
+            type="button"
             key={card.id}
-            className={`card ${selectedCard === card.id ? "active" : ""}`}
-            style={{
-              backgroundImage: `url(${card.backgroundImage})`,
-              width: selectedCard === card.id ? `${parentWidth * 0.6}px` : `${parentWidth * 0.1}px`,
-            }}
+            className={`flex-card ${active ? "active" : ""}`}
+            style={{ backgroundImage: `url(${card.backgroundImage})` }}
             onClick={() => setSelectedCard(card.id)}
+            aria-label={card.title}
+            aria-pressed={active}
           >
-            <div className="row">
-              {/* <div className="icon">{card.icon}</div> */}
-              <div className="description">
-                <h4 style={{color: "black"}}>{card.title}</h4>
-                <p>{card.description}</p>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-    {/* <button className="suggest-button">Suggestions</button> */}
+            <span className="flex-card-caption">
+              <span className="flex-card-title">{card.title}</span>
+              <span className="flex-card-text">{card.description}</span>
+            </span>
+          </button>
+        );
+      })}
     </div>
   );
 };
