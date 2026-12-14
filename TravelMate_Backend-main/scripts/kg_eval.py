@@ -18,10 +18,26 @@ Measure the quality of a city's knowledge graph.
    numbers are meaningful, precision should rise with confidence (calibration).
 
 Also:  venv/bin/python scripts/kg_eval.py report Delhi   (the stored build report)
+
+Recommendation quality (Phase 2), from real use of the app:
+
+     venv/bin/python scripts/kg_eval.py rank --k 5
+
+   Every place search is saved with its ranking, and the places the user finally
+   chose (sent when they open the itinerary planner). This scores each ranker
+   against those choices: precision@k, recall@k, MRR and nDCG@k, next to simple
+   baselines (Google's order, Google rating, random). With KG_RANKER=ab in .env,
+   half the searches use the graph ranker and half the Gemini baseline, so the two
+   can be compared on the same kind of traffic.
+
+   Caveat (presentation bias): users see the ranker's order and its pre-selected
+   places, which nudges their choices towards that ranker. Compare rankers with
+   the A/B setting rather than against the offline baselines alone.
 """
 import argparse
 import csv
 import json
+import math
 import os
 import random
 import sys
@@ -114,6 +130,71 @@ def cmd_score(args):
         print(f"  {lo:.2f}-{min(hi, 1):.2f}  mean conf {mean:.2f}   precision {_precision(band)}")
 
 
+# --------------------------------------------------------- ranking metrics
+def ranking_metrics(ranking, relevant, k):
+    """precision@k, recall@k, reciprocal rank and nDCG@k for one ranked list (binary relevance)."""
+    relevant = set(relevant)
+    top = ranking[:k]
+    hits = [1 if pid in relevant else 0 for pid in top]
+    first = next((i for i, pid in enumerate(ranking, start=1) if pid in relevant), None)
+    dcg = sum(h / math.log2(i + 2) for i, h in enumerate(hits))
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(k, len(relevant))))
+    return {
+        "P@k": sum(hits) / k,
+        "R@k": sum(hits) / len(relevant),
+        "MRR": 1 / first if first else 0.0,
+        "nDCG@k": dcg / ideal if ideal else 0.0,
+    }
+
+
+def baseline_rankings(session, rng, n_random=200):
+    """Rankings of the same candidates by simple methods (random: n_random shuffles)."""
+    cands = session["candidates"]
+    google = [c["place_id"] for c in sorted(cands, key=lambda c: c.get("google_rank") or 0)]
+    rating = [c["place_id"] for c in sorted(cands, key=lambda c: (-(c.get("rating") or 0),
+                                                                  c.get("google_rank") or 0))]
+    randoms = []
+    for _ in range(n_random):
+        r = [c["place_id"] for c in cands]
+        rng.shuffle(r)
+        randoms.append(r)
+    return {"baseline: Google order": [google], "baseline: Google rating": [rating],
+            "baseline: random": randoms}
+
+
+def evaluate_sessions(sessions, k=5, seed=7):
+    """Average metrics per ranker over the sessions that have a final choice."""
+    rng = random.Random(seed)
+    totals, counts = defaultdict(lambda: defaultdict(float)), defaultdict(int)
+    for s in sessions:
+        chosen = [pid for pid in (s.get("selected") or []) if pid in set(s["ranking"])]
+        if not chosen:
+            continue
+        lists = {f'{s.get("ranker", "ppr")} (shown)': [s["ranking"]], **baseline_rankings(s, rng)}
+        for name, rankings in lists.items():
+            for ranking in rankings:
+                for metric, value in ranking_metrics(ranking, chosen, k).items():
+                    totals[name][metric] += value / len(rankings)
+            counts[name] += 1
+    return {name: {m: v / counts[name] for m, v in metrics.items()} | {"sessions": counts[name]}
+            for name, metrics in totals.items()}
+
+
+def cmd_rank(args):
+    sessions = get_kg_store().list_sessions()
+    results = evaluate_sessions(sessions, k=args.k)
+    done = sum(1 for s in sessions if s.get("selected"))
+    print(f"Sessions: {len(sessions)} searches, {done} with a final choice.\n")
+    if not results:
+        sys.exit("No sessions with a final choice yet: use the app (choose places, open the planner).")
+    k = args.k
+    print(f"{'ranker':28s} {'sessions':>8s} {f'P@{k}':>7s} {f'R@{k}':>7s} {'MRR':>7s} {f'nDCG@{k}':>8s}")
+    for name in sorted(results, key=lambda n: (n.startswith("baseline"), n)):
+        r = results[name]
+        print(f"{name:28s} {r['sessions']:8d} {r['P@k']:7.3f} {r['R@k']:7.3f} {r['MRR']:7.3f} {r['nDCG@k']:8.3f}")
+    print("\nNote: users see the shown ranker's order, which favours it (presentation bias).")
+
+
 def cmd_report(args):
     report = get_kg_store().city_report(args.city)
     if not report:
@@ -133,6 +214,9 @@ def main():
     p = sub.add_parser("score", help="precision from a labelled CSV")
     p.add_argument("csv")
     p.set_defaults(func=cmd_score)
+    p = sub.add_parser("rank", help="score the recommendations against users' final choices")
+    p.add_argument("--k", type=int, default=5)
+    p.set_defaults(func=cmd_rank)
     p = sub.add_parser("report", help="print the stored build report")
     p.add_argument("city")
     p.set_defaults(func=cmd_report)

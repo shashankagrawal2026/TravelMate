@@ -63,3 +63,15 @@
     font-size: 50px;
     color: gold;
   }
+/* Knowledge-graph explanations */
+.interests-line {
+  margin: 10px 20px;
+  font-size: 0.95rem;
+  color: #2f5d3a;
+}
+
+.why-details ul {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+  font-size: 0.9rem;
+}

@@ -10,3 +10,7 @@ langchain-community
 langchain_openai
 langgraph
 gunicorn
+
+# Development: tests and lint (not needed to run the server)
+pytest
+pyflakes

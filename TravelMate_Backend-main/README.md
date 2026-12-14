@@ -32,6 +32,32 @@ docker run -d --name travelmate-arango -p 127.0.0.1:8529:8529 -e ARANGO_NO_AUTH=
 API: `GET /api/kg/cities`, `POST /api/kg/build {"city": "Delhi", "force": true}`,
 `GET /api/kg/<city>/report`, `GET /api/kg/<city>?min_confidence=0.7`.
 
-Tests: `venv/bin/pip install pytest && venv/bin/python -m pytest tests -q`.
+## Recommendations (Phase 2)
+
+The place search ranks places with the graph instead of asking Gemini:
+
+1. **Interests -> graph nodes** (`kg/interests.py`): the description ("Mughal history and street
+   food") is split into phrases; each is matched to nodes by shared words and by Gemini
+   embedding similarity (each phrase embedded with the whole sentence as context).
+2. **Personalized PageRank** (`kg/recommend.py`): random walks that restart at the matched
+   nodes, following edges in proportion to their confidence. Each phrase gets one share of the
+   restarts, split among its matches. The City node is left out (it links every place).
+3. **Explanations**: for each place, the strongest path from an interest to it, never through
+   another attraction, e.g. *Red Fort was commissioned or founded by Shah Jahan*. Only places
+   with an explanation are pre-selected.
+
+`/api/top-places` returns every place, best first, each with `kg: {score, rank, explanation,
+in_graph, google_rank}`, plus `interests` and a `recommendation_id`. The frontend sends the
+final choice to `POST /api/feedback`. Try the ranking without the frontend:
+`GET /api/kg/Delhi/recommend?q=Mughal history`.
+
+Settings (`.env`): `KG_RANKER` = `ppr` (default), `gemini` (the original method, as a baseline)
+or `ab` (random per search, to compare the two); `KG_TOP_K` (pre-selected places, default 5);
+`KG_PPR_ALPHA` (default 0.5); `KG_EMBED_THRESHOLD` (default 0.83).
+
+Evaluate against users' real choices: `venv/bin/python scripts/kg_eval.py rank --k 5`
+(precision@k, recall@k, MRR, nDCG@k, next to Google-order, rating and random baselines).
+
+Tests: `venv/bin/pip install -r requirements.txt && venv/bin/python -m pytest tests -q`.
 Quality evaluation (label a sample by hand, then score precision per source):
 `venv/bin/python scripts/kg_eval.py sample Delhi --out delhi.csv`, then `... score delhi.csv`.

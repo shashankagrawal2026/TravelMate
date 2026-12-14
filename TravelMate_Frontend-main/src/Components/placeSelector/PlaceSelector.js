@@ -15,6 +15,10 @@ const PlaceSelector = () => {
     const [isLoading, setIsLoading] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [modalContent, setModalContent] = useState(null);
+    // From the knowledge graph: how the user's interests were understood, and an id
+    // to send back with the final choice (used to evaluate the recommendations)
+    const [interests, setInterests] = useState([]);
+    const [recommendationId, setRecommendationId] = useState(null);
     console.log("places selected", selectedPlacesIds)
     // Function to fetch places from REST API
     useEffect(() => {
@@ -35,6 +39,8 @@ const PlaceSelector = () => {
                 const data = await response.json();
                 const fetchedPlaces = data.places || [];
                 setPlaces(fetchedPlaces);
+                setInterests(data.interests || []);
+                setRecommendationId(data.recommendation_id || null);
                 console.log("Places fetched:", fetchedPlaces);
                 // Set the selected places based on the 'selected' property of places
                 const initialSelectedPlacesIds = fetchedPlaces
@@ -79,6 +85,15 @@ const PlaceSelector = () => {
             return;
         }
         
+        // Tell the backend which places were finally chosen (doesn't block navigation)
+        if (recommendationId) {
+            fetch("http://localhost:5000/api/feedback", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ recommendation_id: recommendationId, selected_place_ids: selectedPlacesIds }),
+            }).catch((error) => console.error("Could not send feedback:", error));
+        }
+
         navigate("/event-planner", { 
             state: { 
                 selectedPlacesIds: selectedPlacesIds, 
@@ -132,6 +147,13 @@ const PlaceSelector = () => {
                 {isLoading ? (
                     <img src="images/loading-animation.svg" alt="Loading..." style={{height:500, opacity:0.8}}/>
                 ) : (
+                    <>
+                    {interests.length > 0 && (
+                        <p className="interests-line">
+                            Your interests, as found in our travel knowledge graph:{" "}
+                            {interests.map((s) => s.name).join(", ")}
+                        </p>
+                    )}
                     <div className="card-container">
                         {places.length === 0 ? (
                             <p>No places found.</p>
@@ -151,6 +173,7 @@ const PlaceSelector = () => {
                                     title={place.name}
                                     description={place.formatted_address}
                                     rating={place.rating}
+                                    reason={place.kg && place.kg.explanation ? place.kg.explanation.text : null}
                                     onDetails={() => openModal(place)}
                                     image={place.photo_url ? place.photo_url : place.photos ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photoReference}&key=${API_KEY}` : "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRq7tDgp_TYwdGlzX5KjF8KTQzJh8zQp6ow2g&s"}
                                     isSelected={place.selected == 1}
@@ -159,6 +182,7 @@ const PlaceSelector = () => {
                             )})
                         )}
                     </div>
+                    </>
                 )}
 
                 <Modal isOpen={isModalOpen} onClose={closeModal}>
@@ -171,7 +195,20 @@ const PlaceSelector = () => {
                                 <img src="https://cdn-icons-png.flaticon.com/512/276/276020.png" style={{height:"20px", width: "20px", marginRight:"10px"}}/>
                                 <p> by {modalContent.user_ratings_total} people.</p>
                             </div>
-                            <p>Known For: {modalContent.types.map(element => element).join(", ")}</p>
+                            <p>Known For: {(modalContent.types || []).join(", ")}</p>
+                            {modalContent.kg && modalContent.kg.explanation && (
+                                <div className="why-details">
+                                    <p><b>Why we recommend it</b> (interest: "{modalContent.kg.explanation.interest}")</p>
+                                    <ul>
+                                        {modalContent.kg.explanation.path.map((fact, i) => (
+                                            <li key={i}>
+                                                {fact.from} <i>{fact.label}</i> {fact.to}
+                                                {" "}(confidence {Math.round(fact.confidence * 100)}%, from {fact.sources.join(" + ")})
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
 
                             <iframe
                                 width="450"

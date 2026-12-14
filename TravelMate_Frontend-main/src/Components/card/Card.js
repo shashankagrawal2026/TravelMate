@@ -2,7 +2,7 @@
 import React from "react";
 import "./Card.css";
 
-const Card = ({ title, description, image, rating, entryFee, onSelect, isSelected, onDetails }) => {
+const Card = ({ title, description, image, rating, entryFee, onSelect, isSelected, onDetails, reason }) => {
   return (
     <div className="card">
       <img src={image} alt={title} />
@@ -10,6 +10,7 @@ const Card = ({ title, description, image, rating, entryFee, onSelect, isSelecte
         <div className="desc">
         <h3>{title}</h3>
         <p>{description}</p>
+        {reason && <p className="why">Why: {reason}</p>}
         </div>
         <div className="rating">
         <p>Rated at {rating}</p>

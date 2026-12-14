@@ -32,7 +32,11 @@ load_dotenv()
 
 # Knowledge graph package (imported after load_dotenv: it reads .env settings)
 import threading
+import random
 from kg import KGBuilder, build_context, graph_to_json, get_kg_store
+from kg.interests import match_interests
+from kg.recommend import rank_places
+from kg.sources import embed_texts
 from kg.store import report_is_complete
 
 # ----------------------------------------------------------------MAPS API----------------------------------------------------------------------
@@ -172,98 +176,102 @@ def call_gemini_api(prompt, user_prompt=None, response_schema=None):
 
     return "No response generated."
 
-# ----------------------------------------------------------------Add Selected key to places object----------------------------------------------------------------------
+# ----------------------------------------------------------------Rank places for the user----------------------------------------------------------------------
 
-def add_selected_key_to_places(places_google_maps, extracted_list):
+def gemini_pick_names(input_data, places_google_maps, G):
     """
-    Add 'selected' as a key to Google maps generated list of places.
-    
-    Args:
-        places_google_maps (list): List of places from Google Maps
-        extracted_list (list): List of selected places
-        
-    Returns:
-        list: Modified places
+    Baseline ranker (TravelMate's original method): Gemini reads the place list and
+    the graph facts, and returns the names it recommends, best first.
+    Returns None if Gemini fails.
     """
-    modified_places = []
-    for place in places_google_maps:
-        if place["name"] in extracted_list:
-            modified_place = place.copy()
-            modified_place["selected"] = True
-            modified_places.append(modified_place)
-    return modified_places
-
-# ----------------------------------------------------------------Use User Input to filter places----------------------------------------------------------------------
-
-def get_top_k_places(input_data, G):
-    """
-    Retrieves the top K places based on the user's input data.
-
-    Args:
-        input_data (dict): The user's input data containing destination, budget, interests, etc.
-        G (nx.MultiDiGraph or None): the city's knowledge graph (see kg/), or None if
-            it could not be built
-    
-    Returns:
-        list: A list of modified places recommended for the user.
-    """
-    # Fetch all places based on the city, country, state.
-    places_google_maps = get_maps_places(input_data["destination"], "Most Popular places in ")
     places_ext = [p["name"].replace('"', '') for p in places_google_maps]
-
-    # Facts about these places from the knowledge graph, most confident first,
-    # plus the entities several places share (same builder, era, style...)
-    results_retrieved, found = build_context(G, places_google_maps)
-    print(f"[kg] {found}/{len(places_google_maps)} places found in the knowledge graph, "
-          f"{len(results_retrieved)} facts retrieved")
+    results_retrieved, _ = build_context(G, places_google_maps)
     if not results_retrieved:
         results_retrieved.append("No relationship data could be retrieved from the knowledge graph for the given places.")
     results_retrieved = "\n".join(results_retrieved)
 
     retriever = f"""You are given a list of places and related details extracted from a Knowledge Graph. Your task is to recommend specific places based on the user's destination, budget, and interests. 
-                    Filter the relevant places from the data and return a JSON list containing only the exact names of the places, ensuring that the recommendations align with the user's preferences.
+                    Filter the relevant places from the data and return a JSON list containing only the exact names of the places, best first, ensuring that the recommendations align with the user's preferences.
 
                     USER Data:
                     Total list of places: {places_ext}
-                    Source information: {input_data["source"]}
+                    Source information: {input_data.get("source")}
                     Destination: {input_data["destination"]}
-                    Departure Date: {input_data["departureDate"]}
-                    Return Date: {input_data["returnDate"]}
-                    Budget: {input_data["budget"]}
-                    Description of the user's interests: {input_data["description"]}
+                    Departure Date: {input_data.get("departureDate")}
+                    Return Date: {input_data.get("returnDate")}
+                    Budget: {input_data.get("budget")}
+                    Description of the user's interests: {input_data.get("description")}
 
                     Knowledge Graph Data:
                     {results_retrieved}
                     """
-
     try:
-        json_list_of_places = call_gemini_api("You are a travel expert and your task is to recommend specific places based on the user's destination, budget, and interests." + retriever)
-
-        # Handle potential format issues with the API response
-        try:
-            extracted_list_string = json_list_of_places.strip()
-            
-            if "```" in json_list_of_places:
-                extracted_list_string = json_list_of_places.split("```")[1].strip()
-                if extracted_list_string.startswith("json"):
-                    extracted_list_string = extracted_list_string[4:].strip()
-            else:
-                json_pattern = r'\[\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\]'
-                match = re.search(json_pattern, json_list_of_places)
-                if match:
-                    extracted_list_string = match.group(0)
-            
-            extracted_list = json.loads(extracted_list_string)
-        except (json.JSONDecodeError, IndexError) as e:
-            print(f"Error parsing API response: {str(e)}")
-            extracted_list = places_ext  # Fallback to all places if parsing fails
-
-        modified_places = add_selected_key_to_places(places_google_maps, extracted_list)
-        return modified_places, G
+        answer = call_gemini_api("You are a travel expert and your task is to recommend specific places based on the user's destination, budget, and interests." + retriever)
     except Exception as e:
         print(f"Error calling Gemini API: {str(e)}")
-        # Return all Maps places (as full place objects the frontend can show)
-        return add_selected_key_to_places(places_google_maps, places_ext), G
+        return None
+    text = answer.strip()
+    if "```" in text:
+        text = text.split("```")[1].strip().removeprefix("json").strip()
+    else:
+        match = re.search(r'\[\s*"[^"]*"(?:\s*,\s*"[^"]*")*\s*\]', text)
+        if match:
+            text = match.group(0)
+    try:
+        names = json.loads(text)
+        return [str(n) for n in names] if isinstance(names, list) else None
+    except json.JSONDecodeError as e:
+        print(f"Error parsing API response: {str(e)}")
+        return None
+
+
+def reorder_by_names(ranked, names):
+    """Put the places Gemini named first (in its order, pre-selected), the rest in Google order."""
+    position = {n.strip().lower(): i for i, n in enumerate(names)}
+    picked = sorted((p for p in ranked if p["name"].strip().lower() in position),
+                    key=lambda p: position[p["name"].strip().lower()])
+    picked_ids = {p["place_id"] for p in picked}
+    rest = [p for p in ranked if p["place_id"] not in picked_ids]
+    rest.sort(key=lambda p: p["_google_order"])
+    out = []
+    for rank, p in enumerate(picked + rest, start=1):
+        out.append({**p, "selected": p["place_id"] in picked_ids,
+                    "kg": {**p["kg"], "rank": rank}})
+    return out
+
+
+def get_top_k_places(input_data, G, ranker="ppr"):
+    """
+    Rank the destination's places for this user.
+
+    ranker "ppr":    Personalized PageRank over the knowledge graph, started from
+                     the graph nodes that match the user's interests (kg/recommend.py)
+    ranker "gemini": the original method, Gemini picks from the list (baseline)
+
+    Both return every place, best first; the top ones have selected=True, and each
+    has kg.explanation (a graph path from the user's interest to the place).
+
+    Returns (places, interest seeds, ranker actually used).
+    """
+    # Fetch all places based on the city, country, state.
+    places_google_maps = get_maps_places(input_data["destination"], "Most Popular places in ")
+    for i, p in enumerate(places_google_maps):
+        p["_google_order"] = i
+    top_k = int(os.getenv("KG_TOP_K", "5"))
+
+    seeds = match_interests(G, input_data.get("description", ""), embed_fn=embed_texts) if G is not None else []
+    print(f"[kg] interests -> {[(s['phrase'], s['name'], s['weight'], s['method']) for s in seeds]}")
+    ranked = rank_places(G, places_google_maps, seeds, top_k=top_k)
+
+    if ranker == "gemini":
+        names = gemini_pick_names(input_data, places_google_maps, G)
+        if names:
+            ranked = reorder_by_names(ranked, names)
+        else:
+            ranker = "ppr"   # Gemini failed: fall back to the graph ranking
+    for p in ranked:
+        p["kg"]["google_rank"] = p.pop("_google_order") + 1   # Google's own position
+    return ranked, seeds, ranker
 
 
 # ------------------------------------------------------ Event Planner ------------------------------------------------------ 
@@ -411,8 +419,44 @@ def top_places():
         print(f"[kg] knowledge graph step skipped: {type(e).__name__}: {e}")
         G = None
 
-    places, _ = get_top_k_places(user_data, G)
-    return jsonify({"places": places})
+    # KG_RANKER: "ppr" (default), "gemini" (baseline) or "ab" (random per search, for evaluation)
+    ranker = os.getenv("KG_RANKER", "ppr").lower()
+    if ranker == "ab":
+        ranker = random.choice(["ppr", "gemini"])
+    places, seeds, ranker = get_top_k_places(user_data, G, ranker=ranker)
+
+    # Remember what was recommended; the frontend sends back what the user chose
+    recommendation_id = None
+    try:
+        recommendation_id = get_kg_store().log_session({
+            "city": user_data["destination"],
+            "description": user_data.get("description", ""),
+            "ranker": ranker,
+            "seeds": seeds,
+            "candidates": [{"place_id": p["place_id"], "name": p["name"], "rating": p.get("rating"),
+                            "in_graph": p["kg"]["in_graph"], "google_rank": p["kg"]["google_rank"]}
+                           for p in places],
+            "ranking": [p["place_id"] for p in places],
+            "preselected": [p["place_id"] for p in places if p["selected"]],
+        })
+    except Exception as e:
+        print(f"[kg] could not log the recommendation: {e}")
+
+    # Return the places
+    return jsonify({"places": places, "interests": seeds, "ranker": ranker,
+                    "recommendation_id": recommendation_id})
+
+@app.route("/api/feedback", methods=["POST"])
+def feedback():
+    """The places the user finally chose for a recommendation (used for evaluation)."""
+    data = request.get_json(silent=True) or {}
+    rec_id = str(data.get("recommendation_id") or "")
+    selected = data.get("selected_place_ids")
+    if not re.fullmatch(r"[0-9a-f]{32}", rec_id) or not isinstance(selected, list):
+        return jsonify({"error": "Need recommendation_id and a list selected_place_ids"}), 400
+    if not get_kg_store().record_selection(rec_id, [str(s) for s in selected]):
+        return jsonify({"error": "Unknown recommendation_id"}), 404
+    return jsonify({"ok": True})
 
 # ------------------------------------------------------ Knowledge graph API ------------------------------------------------------
 
@@ -439,6 +483,22 @@ def kg_report(city):
     if not report:
         return jsonify({"error": f"No knowledge graph for {city}"}), 404
     return jsonify(report)
+
+@app.route("/api/kg/<city>/recommend", methods=["GET"])
+def kg_recommend(city):
+    """
+    Try the graph ranking without the frontend, over the places already in the graph:
+    /api/kg/Delhi/recommend?q=Mughal history and street food
+    """
+    G = get_kg_store().load_city(city)
+    if G is None:
+        return jsonify({"error": f"No knowledge graph for {city}"}), 404
+    places = [{"place_id": d.get("google_place_id"), "name": d.get("name"), "rating": d.get("rating")}
+              for _, d in G.nodes(data=True) if d.get("in_google")]
+    seeds = match_interests(G, request.args.get("q", ""), embed_fn=embed_texts)
+    ranked = rank_places(G, places, seeds, top_k=int(os.getenv("KG_TOP_K", "5")))
+    return jsonify({"interests": seeds,
+                    "ranking": [{"name": p["name"], **p["kg"]} for p in ranked]})
 
 @app.route("/api/kg/<city>", methods=["GET"])
 def kg_graph(city):

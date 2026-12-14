@@ -5,6 +5,8 @@ ArangoKGStore  - the named graph "TravelMateKG" in ArangoDB:
                    kg_entities   one document per entity (shared between cities)
                    kg_relations  one edge per (subject, relation, object), directed
                    kg_cities     one document per built city, with its build report
+                   kg_sessions   one document per recommendation: what was ranked,
+                                 and (later) what the user actually chose
 MemoryKGStore  - same interface, in this process only (used when ArangoDB is down)
 
 Both return graphs as networkx.MultiDiGraph, so the rest of the code never
@@ -13,6 +15,7 @@ needs to know which store is in use.
 import hashlib
 import os
 import threading
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import networkx as nx
@@ -54,11 +57,30 @@ def _summary(meta):
             "nodes": report.get("nodes"), "edges": report.get("edges")}
 
 
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
 class MemoryKGStore:
     kind = "memory"
 
     def __init__(self):
-        self._graphs, self._meta = {}, {}
+        self._graphs, self._meta, self._sessions = {}, {}, {}
+
+    # feedback sessions (see ArangoKGStore for the fields)
+    def log_session(self, session):
+        sid = uuid.uuid4().hex
+        self._sessions[sid] = {**session, "_key": sid, "created_at": _now(), "selected": None}
+        return sid
+
+    def record_selection(self, session_id, selected_ids):
+        if session_id not in self._sessions:
+            return False
+        self._sessions[session_id].update(selected=list(selected_ids), selected_at=_now())
+        return True
+
+    def list_sessions(self):
+        return list(self._sessions.values())
 
     def has_city(self, city):
         return is_usable(self._meta.get(slugify(city)))
@@ -82,6 +104,7 @@ class MemoryKGStore:
 class ArangoKGStore:
     kind = "arangodb"
     GRAPH, ENTITIES, RELATIONS, CITIES = "TravelMateKG", "kg_entities", "kg_relations", "kg_cities"
+    SESSIONS = "kg_sessions"
 
     def __init__(self, db):
         self.db = db
@@ -91,8 +114,9 @@ class ArangoKGStore:
                 "from_vertex_collections": [self.ENTITIES],
                 "to_vertex_collections": [self.ENTITIES],
             }])
-        if not db.has_collection(self.CITIES):
-            db.create_collection(self.CITIES)
+        for coll in (self.CITIES, self.SESSIONS):
+            if not db.has_collection(coll):
+                db.create_collection(coll)
 
     def _aql(self, query, **bind_vars):
         return list(self.db.aql.execute(query, bind_vars=bind_vars))
@@ -163,6 +187,28 @@ class ArangoKGStore:
 
     def list_cities(self):
         return [_summary(d) for d in self._aql(f"FOR c IN {self.CITIES} SORT c.name RETURN c")]
+
+    # ------------------------------------------------------ feedback sessions
+    def log_session(self, session):
+        """
+        session: {"city", "description", "seeds", "ranker", "candidates": [{place_id, name,
+        rating, in_graph}], "ranking": [place_id best first], "preselected": [place_id]}.
+        Returns the session id that the frontend sends back with the user's choice.
+        """
+        sid = uuid.uuid4().hex
+        self.db.collection(self.SESSIONS).insert(
+            {**session, "_key": sid, "created_at": _now(), "selected": None})
+        return sid
+
+    def record_selection(self, session_id, selected_ids):
+        coll = self.db.collection(self.SESSIONS)
+        if not coll.has(session_id):
+            return False
+        coll.update({"_key": session_id, "selected": list(selected_ids), "selected_at": _now()})
+        return True
+
+    def list_sessions(self):
+        return self._aql(f"FOR s IN {self.SESSIONS} SORT s.created_at RETURN s")
 
 
 # ------------------------------------------------------------------ factory

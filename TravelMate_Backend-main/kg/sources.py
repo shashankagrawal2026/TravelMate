@@ -231,3 +231,47 @@ def wikidata_relations(entity):
         for v, n_refs in claim_items(entity, prop):
             if isinstance(v, dict) and v.get("id"):
                 yield relation, obj_type, v["id"], n_refs > 0
+
+
+# ---------------------------------------------------------------- embeddings
+EMBED_MODEL = os.getenv("KG_EMBED_MODEL", "gemini-embedding-001")
+EMBED_DIM = int(os.getenv("KG_EMBED_DIM", "768"))
+
+
+def embed_texts(texts):
+    """
+    Gemini embeddings for a list of texts, as lists of floats of unit length
+    (cosine similarity = dot product). Each text is cached on disk, so the
+    names of graph nodes are embedded only once.
+    """
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        raise ValueError("GEMINI_API_KEY is not set")
+    out, missing = {}, []
+    for t in dict.fromkeys(texts):
+        path = os.path.join(CACHE_DIR, "embeddings",
+                            f"{EMBED_MODEL}_{EMBED_DIM}_{hashlib.sha1(t.encode()).hexdigest()}.json")
+        try:
+            with open(path) as f:
+                out[t] = json.load(f)
+        except (OSError, ValueError):
+            missing.append((t, path))
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{EMBED_MODEL}:batchEmbedContents"
+    for i in range(0, len(missing), 100):
+        batch = missing[i:i + 100]
+        resp = requests.post(url, params={"key": api_key}, timeout=TIMEOUT, json={"requests": [
+            {"model": f"models/{EMBED_MODEL}", "content": {"parts": [{"text": t}]},
+             "taskType": "SEMANTIC_SIMILARITY", "outputDimensionality": EMBED_DIM}
+            for t, _ in batch]})
+        resp.raise_for_status()
+        for (t, path), emb in zip(batch, resp.json()["embeddings"]):
+            v = emb["values"]
+            norm = math.sqrt(sum(x * x for x in v)) or 1.0
+            out[t] = [x / norm for x in v]  # shortened embeddings must be re-normalized
+            try:
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as f:
+                    json.dump(out[t], f)
+            except OSError:
+                pass
+    return [out[t] for t in texts]
