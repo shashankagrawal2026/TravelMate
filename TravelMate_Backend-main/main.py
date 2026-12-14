@@ -33,12 +33,17 @@ load_dotenv()
 
 # ----------------------------------------------------------------WIKIPEDIA API----------------------------------------------------------------------
 
+# Base URL of the Wikipedia API, read from .env (falls back to English Wikipedia)
+WIKI_API = os.getenv("WIKIPEDIA_API_URL", "https://en.wikipedia.org/w/api.php")
+# Wikipedia blocks requests without a descriptive User-Agent (403 Forbidden)
+WIKI_HEADERS = {"User-Agent": "TravelMate/1.0 (local dev)"}
+
 def get_wikipedia_info(name):
     # Step 1: Construct the API URL
-    search_title = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + \
+    search_title = WIKI_API + "?action=query&list=search&srsearch=" + \
         urllib.parse.quote(name) + \
         "&format=json&origin=*"
-    search_title_response = requests.get(search_title)
+    search_title_response = requests.get(search_title, headers=WIKI_HEADERS)
     if search_title_response.status_code != 200:
         raise Exception(
             f"Failed to fetch search results. Received: {search_title_response.status_code} {search_title_response.reason}"
@@ -50,11 +55,11 @@ def get_wikipedia_info(name):
     
     title = search_title_data["query"]["search"][0]["title"]
 
-    search_url = "https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&titles=" + \
+    search_url = WIKI_API + "?action=query&format=json&prop=extracts&titles=" + \
         urllib.parse.quote(title) + \
         "&explaintext=1&origin=*"
-    
-    search_response = requests.get(search_url)
+
+    search_response = requests.get(search_url, headers=WIKI_HEADERS)
     if search_response.status_code != 200:
         raise Exception(
             f"Failed to fetch search results. Received: {search_response.status_code} {search_response.reason}"
@@ -70,23 +75,55 @@ def get_wikipedia_info(name):
 
 # ----------------------------------------------------------------MAPS API----------------------------------------------------------------------
 
-def get_maps_places(location, search_text="Most Popular places in "):
-    api_key = os.getenv("GEMINI_API_KEY")
-    # Step 1: Construct the API URL for Google Maps Places API
-    search_query = search_text + location
-    search_url = "https://maps.googleapis.com/maps/api/place/textsearch/json?query=" + \
-        urllib.parse.quote(search_query) + \
-        f"&radius=20000&key={api_key}"  # Replace with your actual API key
-    
-    search_response = requests.get(search_url)
-    if search_response.status_code != 200:
-        raise Exception(
-            f"Failed to fetch search results. Received: {search_response.status_code} {search_response.reason}"
-        )
+def get_maps_api_key():
+    # Use a separate Maps key if given; otherwise fall back to the Gemini key
+    return (os.getenv("GOOGLE_MAPS_API_KEY") or os.getenv("GEMINI_API_KEY") or "").strip()
 
-    # Parse the JSON response
-    search_data = search_response.json()
-    return search_data["results"]
+# Where the browser can load place photos from (see /api/place-photo below)
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:5000")
+
+def get_maps_places(location, search_text="Most Popular places in "):
+    """
+    Search places with Google "Places API (New)".
+
+    The old Text Search API (maps/api/place/textsearch) is a legacy API that new
+    Google Cloud projects can't enable, so we call the new one and convert each
+    result to the old field names the frontend uses (place_id, name, ...).
+    """
+    search_response = requests.post(
+        "https://places.googleapis.com/v1/places:searchText",
+        headers={
+            "X-Goog-Api-Key": get_maps_api_key(),
+            "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,"
+                                "places.rating,places.userRatingCount,places.location,"
+                                "places.photos,places.types",
+        },
+        json={"textQuery": search_text + location},
+        timeout=30,
+    )
+    if search_response.status_code != 200:
+        print(f"Google Maps error: {search_response.status_code} - {search_response.text[:500]}")
+        return []
+
+    results = []
+    for p in search_response.json().get("places", []):
+        place = {
+            "place_id": p.get("id"),
+            "name": p.get("displayName", {}).get("text", ""),
+            "formatted_address": p.get("formattedAddress", ""),
+            "rating": p.get("rating"),
+            "user_ratings_total": p.get("userRatingCount"),
+            "types": p.get("types", []),
+            "geometry": {"location": {"lat": p.get("location", {}).get("latitude"),
+                                      "lng": p.get("location", {}).get("longitude")}},
+        }
+        if p.get("photos"):
+            photo_name = p["photos"][0]["name"]
+            place["photos"] = [{"photo_reference": photo_name}]
+            # Full image link served by this backend, so the browser never needs the key
+            place["photo_url"] = f"{BACKEND_URL}/api/place-photo?name={urllib.parse.quote(photo_name)}"
+        results.append(place)
+    return results
 
 
 # -------------------------------------------------Wiki details of Maps recommended places Function-------------------------------------------------------
@@ -108,16 +145,26 @@ def get_wiki_desc_for_places(destination_location, sz = 2):
     return place_descriptors
 
 # ----------------------------------------------------------------GEMINI API----------------------------------------------------------------------
-def call_gemini_api(prompt):
+def call_gemini_api(prompt, user_prompt=None):
     """
-    Call the Gemini API with the given prompt.
+    Call the Gemini API.
+
+    Can be called with one argument (the full prompt) or two arguments
+    (a short role/system instruction, then the actual prompt).
     """
-    api_key = os.getenv("GEMINI_API_KEY")
+    if user_prompt is not None:
+        prompt = prompt + "\n\n" + user_prompt
+
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
     if not api_key:
         raise ValueError("No Gemini API key provided. Set the GEMINI_API_KEY environment variable")
-    
-    url = "https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent"
-    
+
+    # Models are tried in order. If one is overloaded (503), rate-limited (429),
+    # retired (404) or too slow, the next one is used. GEMINI_MODEL in .env goes first.
+    models = [os.getenv("GEMINI_MODEL"), "gemini-flash-lite-latest", "gemini-flash-latest",
+              "gemini-3.5-flash-lite"]
+    models = [m for i, m in enumerate(models) if m and m not in models[:i]]
+
     headers = {
         "Content-Type": "application/json",
     }
@@ -144,11 +191,24 @@ def call_gemini_api(prompt):
         }
     }
     
-    response = requests.post(url, headers=headers, params=params, json=data)
-    
+    response = None
+    for model in models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        try:
+            response = requests.post(url, headers=headers, params=params, json=data, timeout=120)
+        except requests.exceptions.RequestException as e:
+            print(f"Gemini model {model} failed ({type(e).__name__}), trying the next one")
+            continue
+        if response.status_code in (404, 429, 500, 503):
+            print(f"Gemini model {model} returned {response.status_code}, trying the next one")
+            continue
+        break
+
+    if response is None:
+        raise Exception("Failed to call Gemini API: no model answered")
     if response.status_code != 200:
         raise Exception(f"Failed to call Gemini API. Received: {response.status_code} {response.reason} - {response.text}")
-    
+
     response_json = response.json()
     
     # Extract the text from the response
@@ -369,7 +429,11 @@ def get_top_k_places(input_data, existing_city_names, G):
         list: A list of modified places recommended for the user.
     """
     # Check if the city exists in the database, and the Knowledge Graph has substantial knowledge about it.
-    G = fetch_or_create_city(input_data["destination"], existing_city_names, G)
+    # If building the graph fails (e.g. Gemini is busy), still return the Maps places
+    try:
+        G = fetch_or_create_city(input_data["destination"], existing_city_names, G)
+    except Exception as e:
+        print(f"Knowledge graph step skipped: {e}")
 
     # Fetch all places based on the city, country, state.
     places_google_maps = get_maps_places(input_data["destination"], "Most Popular places in ")
@@ -469,7 +533,8 @@ def get_top_k_places(input_data, existing_city_names, G):
         return modified_places, G
     except Exception as e:
         print(f"Error calling Gemini API: {str(e)}")
-        return places_ext, G  # Return all places if API call fails
+        # Return all Maps places (as full place objects the frontend can show)
+        return add_selected_key_to_places(places_google_maps, places_ext), G
 
 
 # ------------------------------------------------------ Event Planner ------------------------------------------------------ 
@@ -518,7 +583,14 @@ def event_planner(selected_places, user_input):
     prompt = (user_input + "Plan a series of events that will provide a memorable experience for the group. The group is interested in exploring the places listed below.\n Selected Places:" + selected_places + "\nReturn a smart plan in the form of a 'JSON list of the same structure' containing the events and activities that the group should participate in. Ensure that the plan includes the total number of places to visit, the locations, details, timings, famous activities, total duration, recommended transport, and additional notes." + demo)
               
     response = call_gemini_api("You are an event planner and your task is to plan a series of events for a group of tourists.", prompt)
-    resp = response.split("```")[1].strip()
+
+    # Gemini usually wraps the JSON in ```json ... ```, but not always
+    if "```" in response:
+        resp = response.split("```")[1].strip()
+        if resp.startswith("json"):
+            resp = resp[4:].strip()
+    else:
+        resp = response[response.find("["):response.rfind("]") + 1]
     event_list = json.loads(resp)
     return event_list
 
@@ -553,8 +625,19 @@ def get_places():
 @app.route('/api/top-places', methods=['POST'])
 def top_places():
 
-    db = ArangoClient(hosts="https://72f3bc481376.arangodb.cloud:8529").db(username="root", password="jznyCFlCYCwMCH5q2wV8", verify=True)
-    G = nxadb.Graph(name="TravelMate", db=db)
+    # ArangoDB connection details come from .env (defaults: local Docker ArangoDB)
+    try:
+        db = ArangoClient(hosts=os.getenv("ARANGO_HOST", "http://localhost:8529")).db(
+            os.getenv("ARANGO_DB", "_system"),
+            username=os.getenv("ARANGO_USERNAME", "root"),
+            password=os.getenv("ARANGO_PASSWORD", ""),
+            verify=True,
+        )
+        G = nxadb.Graph(name="TravelMate", db=db)
+    except Exception as e:
+        # No database: use a temporary in-memory graph so places still load
+        print(f"ArangoDB not reachable ({e}); using an in-memory graph for this request")
+        G = nx.Graph()
     # existing_city_names = ["Varanasi", "Bombay", "Kolkata"]
     places = load_places()
     existing_city_names = [place["name"] for place in places]
@@ -563,11 +646,11 @@ def top_places():
     REST API endpoint to get top places based on user data
     """
     # Get user data from request
-    user_data = request.json
-    destination_name = user_data['destination']
-
-    if not user_data:
+    user_data = request.get_json(silent=True)
+    if not user_data or "destination" not in user_data:
         return jsonify({"error": "No user data provided"}), 400
+
+    destination_name = user_data['destination']
     
     # Get top places based on user data
     places, updated_G = get_top_k_places(user_data, existing_city_names, G)
@@ -576,6 +659,22 @@ def top_places():
     
     # Return the places
     return jsonify({"places": places})
+
+@app.route("/api/place-photo", methods=["GET"])
+def place_photo():
+    """Fetch a place photo from Google (Places API New) so the API key stays on the server."""
+    name = request.args.get("name", "")
+    if not re.fullmatch(r"places/[^/]+/photos/[^/]+", name):
+        return jsonify({"error": "Invalid photo name"}), 400
+    resp = requests.get(
+        f"https://places.googleapis.com/v1/{name}/media",
+        params={"maxWidthPx": 400, "key": get_maps_api_key()},
+        timeout=30,
+    )
+    if resp.status_code != 200:
+        return jsonify({"error": "Photo not available"}), resp.status_code
+    return resp.content, 200, {"Content-Type": resp.headers.get("Content-Type", "image/jpeg"),
+                               "Cache-Control": "public, max-age=86400"}
 
 @app.route("/api/event-planner", methods=["POST"])
 def api_event_planner():

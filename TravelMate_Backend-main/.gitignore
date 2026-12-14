@@ -1,2 +1,55 @@
+# --- Secrets: never commit API keys or passwords ---
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python virtual environments ---
+venv/
+.venv/
+env/
+ENV/
+
+# --- Python cache and build files ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Jupyter notebook checkpoints ---
+.ipynb_checkpoints/
+
+# --- Logs and local databases ---
+*.log
+*.sqlite3
+*.db
+
+# --- Large ML model files (download or train these, don't commit) ---
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+*.h5
+*.onnx
+
+# --- Editor and OS files ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Claude Code local settings ---
+.claude/
+CLAUDE.local.md
+
+# --- Old project folder ---
 /hackathon

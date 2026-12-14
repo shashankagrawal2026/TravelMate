@@ -152,7 +152,7 @@ const PlaceSelector = () => {
                                     description={place.formatted_address}
                                     rating={place.rating}
                                     onDetails={() => openModal(place)}
-                                    image={place.photos ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photoReference}&key=${API_KEY}` : "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRq7tDgp_TYwdGlzX5KjF8KTQzJh8zQp6ow2g&s"}
+                                    image={place.photo_url ? place.photo_url : place.photos ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photoReference}&key=${API_KEY}` : "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRq7tDgp_TYwdGlzX5KjF8KTQzJh8zQp6ow2g&s"}
                                     isSelected={place.selected == 1}
                                     onSelect={() => handleSelectPlace(place.place_id)}
                                 />
