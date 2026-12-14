@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import Card from "../card/Card";
 import "../../styles.css";
 import "./PlaceSelector.css";
 import Modal from "../modal/Modal";
+import KnowledgeGraph from "../knowledgeGraph/KnowledgeGraph";
 
 let API_KEY = process.env.REACT_APP_MAPS_API_KEY;
 const PlaceSelector = () => {
@@ -19,6 +20,9 @@ const PlaceSelector = () => {
     // to send back with the final choice (used to evaluate the recommendations)
     const [interests, setInterests] = useState([]);
     const [recommendationId, setRecommendationId] = useState(null);
+    // "cards" or "graph", and the live ranking that follows the user's picks
+    const [view, setView] = useState("cards");
+    const [live, setLive] = useState(null);   // {byId: {place_id: kg}, interests}
     console.log("places selected", selectedPlacesIds)
     // Function to fetch places from REST API
     useEffect(() => {
@@ -59,6 +63,52 @@ const PlaceSelector = () => {
         
         fetchPlaces(userData);
     }, [userData]);
+
+    // Re-rank while the user builds the trip: places similar to the picks rise.
+    // Waits 400 ms after the last click, and ignores answers to older requests.
+    useEffect(() => {
+        if (isLoading || places.length === 0 || !userData) return undefined;
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            fetch(`http://localhost:5000/api/kg/${encodeURIComponent(userData.destination)}/rerank`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: controller.signal,
+                body: JSON.stringify({
+                    description: userData.description || "",
+                    selected_place_ids: selectedPlacesIds,
+                    places: places.map((p) => ({ place_id: p.place_id, name: p.name, rating: p.rating })),
+                }),
+            })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                    if (!data) return;
+                    const byId = {};
+                    data.ranking.forEach((r) => { byId[r.place_id] = r; });
+                    setLive({ byId, interests: data.interests });
+                })
+                .catch((error) => {
+                    if (error.name !== "AbortError") console.error("Could not re-rank:", error);
+                });
+        }, 400);
+        return () => { clearTimeout(timer); controller.abort(); };
+        // places only changes order/flags here, not membership, so ids are enough
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [selectedPlacesIds, isLoading, userData]);
+
+    // Places with the newest ranking (for the graph view and suggestions)
+    const livePlaces = useMemo(() => places.map((p) => (
+        live && live.byId[p.place_id] ? { ...p, kg: { ...p.kg, ...live.byId[p.place_id] } } : p
+    )), [places, live]);
+
+    // Up to 3 places not yet in the trip, best first, that the graph can explain
+    const suggestions = useMemo(() => {
+        if (!live || selectedPlacesIds.length === 0) return [];
+        return livePlaces
+            .filter((p) => !selectedPlacesIds.includes(p.place_id) && p.kg && p.kg.explanation)
+            .sort((a, b) => a.kg.rank - b.kg.rank)
+            .slice(0, 3);
+    }, [live, livePlaces, selectedPlacesIds]);
 
     // Handle selecting/deselecting places
     const handleSelectPlace = (id) => {
@@ -148,12 +198,48 @@ const PlaceSelector = () => {
                     <img src="images/loading-animation.svg" alt="Loading..." style={{height:500, opacity:0.8}}/>
                 ) : (
                     <>
+                    <div className="kg-controls">
+                    <div className="view-switch" role="tablist" aria-label="How to show the places">
+                        <button type="button" role="tab" aria-selected={view === "cards"}
+                            className={view === "cards" ? "active" : ""} onClick={() => setView("cards")}>
+                            Cards
+                        </button>
+                        <button type="button" role="tab" aria-selected={view === "graph"}
+                            className={view === "graph" ? "active" : ""} onClick={() => setView("graph")}>
+                            Knowledge graph
+                        </button>
+                    </div>
                     {interests.length > 0 && (
                         <p className="interests-line">
                             Your interests, as found in our travel knowledge graph:{" "}
-                            {interests.map((s) => s.name).join(", ")}
+                            <b>{interests.map((s) => s.name).join(", ")}</b>
                         </p>
                     )}
+                    </div>
+                    {suggestions.length > 0 && (
+                        <div className="suggestions" aria-live="polite">
+                            <p className="suggestions-title">Suggested next, based on your picks and interests</p>
+                            <ul>
+                                {suggestions.map((p) => (
+                                    <li key={p.place_id}>
+                                        <button type="button" onClick={() => handleSelectPlace(p.place_id)}>Add</button>
+                                        <b>{p.name}</b>
+                                        <span>{p.kg.explanation.text}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                    {view === "graph" ? (
+                        <KnowledgeGraph
+                            city={userData.destination}
+                            places={livePlaces}
+                            selectedIds={selectedPlacesIds}
+                            interests={(live && live.interests) || interests}
+                            suggestedIds={suggestions.map((p) => p.place_id)}
+                            onTogglePlace={handleSelectPlace}
+                        />
+                    ) : (
                     <div className="card-container">
                         {places.length === 0 ? (
                             <p>No places found.</p>
@@ -182,6 +268,7 @@ const PlaceSelector = () => {
                             )})
                         )}
                     </div>
+                    )}
                     </>
                 )}
 

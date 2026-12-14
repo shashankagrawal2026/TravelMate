@@ -61,3 +61,24 @@ Evaluate against users' real choices: `venv/bin/python scripts/kg_eval.py rank -
 Tests: `venv/bin/pip install -r requirements.txt && venv/bin/python -m pytest tests -q`.
 Quality evaluation (label a sample by hand, then score precision per source):
 `venv/bin/python scripts/kg_eval.py sample Delhi --out delhi.csv`, then `... score delhi.csv`.
+
+## Interactive graph and live re-ranking (Phase 3)
+
+On the place-selection page, switch between **Cards** and **Knowledge graph**.
+
+- **Graph view** (`TravelMate_Frontend-main/src/Components/knowledgeGraph/`, built with
+  `react-force-graph-2d`). Blue circles are places, orange squares are people and periods,
+  and aqua diamonds are features (style, heritage status, theme, ...). A bigger place fits
+  the user better. A solid dark ring means the place is in the trip, a dashed ring means it
+  is suggested next, and ★ marks the user's interests. A dashed line is a fact that only the
+  AI stated, without a checked quote. Hover over a place to highlight *why* it is recommended.
+  Click any node to see all its facts (confidence, source, evidence quote) and to add that
+  node's neighbours to the view. Use "Hide uncertain facts" and "Show the whole graph" to filter.
+- **Live re-ranking**: each time the user adds or removes a place, the frontend calls
+  `POST /api/kg/<city>/rerank` with `{description, places, selected_place_ids}`. The chosen
+  places become extra restart nodes for the Personalized PageRank (method `picked`, weight
+  `KG_PICK_WEIGHT`, default 0.7). Places similar to the picks rise, and the explanation says
+  so, e.g. *Similar to your pick "Qutb Minar": Mehrauli Archaeological Park is near Qutb Minar*.
+  The top 3 places not yet picked are shown as "Suggested next", in both views.
+- **Subgraph API**: `GET /api/kg/<city>?min_confidence=0.5&focus=<node id>&depth=1` returns
+  the whole graph or the neighbourhood of one node (`depth` 1–3).

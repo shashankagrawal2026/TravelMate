@@ -19,7 +19,10 @@ const EventCards = ({ locations, indexPrint, selectedPlaces }) => {
   const getImageUrl = (location) => {
     const matchingPlace = findMatchingPlace(location.name);
     
-    if (matchingPlace && matchingPlace.photos && matchingPlace.photos.length > 0) {
+    if (matchingPlace && matchingPlace.photo_url) {
+      // Photo served by our backend (Places API New); needs no key in the browser
+      return matchingPlace.photo_url;
+    } else if (matchingPlace && matchingPlace.photos && matchingPlace.photos.length > 0) {
       // Extract photo reference from the matching place
       const photoReference = matchingPlace.photos[0].photo_reference;
       return `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${photoReference}&key=${API_KEY}`;

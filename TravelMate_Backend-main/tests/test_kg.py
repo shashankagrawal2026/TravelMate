@@ -209,6 +209,22 @@ def test_build_links_places_and_checks_coordinates():
     assert museum != "wd_Q45957" and G.nodes[museum]["link_status"] == "duplicate"
 
 
+def test_place_whose_wikipedia_page_is_the_city_is_not_merged_with_the_city():
+    # Real case (Agra): "Taj View Point ADA" has no page of its own, so Wikipedia search
+    # returns the city's page. It is inside the city, so the distance check passes.
+    builder = make_builder()[0]
+    viewpoint = {"place_id": "g-view", "name": "Red Fort View Point",
+                 "geometry": {"location": {"lat": 28.60, "lng": 77.21}}}
+    builder.places_fn = lambda city, text: PLACES + [viewpoint]
+    builder.wiki_fn = lambda q: WIKI["Delhi"] if q == "Red Fort View Point Delhi" else WIKI.get(q)
+    G, report = builder.build(CITY)   # used to crash with KeyError: 'google'
+    view = [n for n, d in G.nodes(data=True) if d.get("google_place_id") == "g-view"][0]
+    assert view != G.graph["city_key"]
+    assert G.nodes[view]["type"] == "Attraction" and G.nodes[view]["link_status"] == "city_page"
+    assert edge(G, view, "LOCATED_IN", G.graph["city_key"])
+    assert report["linking"]["city_page"] == 1
+
+
 def test_build_fuses_wikidata_and_llm_facts():
     G, report = make_builder()[0].build(CITY)
     e = edge(G, "wd_Q45957", "COMMISSIONED_BY", "wd_Q83672")

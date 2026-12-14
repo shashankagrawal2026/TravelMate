@@ -178,7 +178,8 @@ def test_forts_puts_red_fort_first_with_explanation():
     assert ranked[0]["name"] == "Red Fort"
     assert ranked[0]["kg"]["score"] == 1.0 and ranked[0]["selected"]
     exp = ranked[0]["kg"]["explanation"]
-    assert exp["path"] == [{"from": "Red Fort", "relation": "INSTANCE_OF", "to": "fort", "label": "is a",
+    assert exp["path"] == [{"from_id": "red", "to_id": "fort",
+                            "from": "Red Fort", "relation": "INSTANCE_OF", "to": "fort", "label": "is a",
                             "confidence": 0.95, "sources": ["wikidata"]}]
     assert exp["text"] == 'Matches your interest "forts" (fort): Red Fort is a fort.'
 
@@ -353,3 +354,52 @@ def test_ranking_metrics():
     assert results["baseline: Google order"]["MRR"] == 1 / 3
     assert results["baseline: Google rating"]["MRR"] == 1 / 3
     assert 0.5 < results["baseline: random"]["MRR"] < 0.7    # expected 11/18 = 0.61
+
+
+
+# ------------------------------------------------- Phase 3: picks and graph view
+def test_picks_pull_similar_places_up():
+    from kg.recommend import pick_seeds
+    G = small_graph()
+    places = google_places()
+    before = names(rank_places(G, places, [], top_k=2))
+    # the user put Red Fort in the trip: Jama Masjid (also Shah Jahan's) should rise
+    seeds = pick_seeds(G, places, {"g-red"})
+    assert [(s["name"], s["method"]) for s in seeds] == [("Red Fort", "picked")]
+    after = rank_places(G, places, seeds, top_k=2)
+    assert names(after).index("Jama Masjid") < before.index("Jama Masjid")
+    jama = next(p for p in after if p["name"] == "Jama Masjid")
+    exp = jama["kg"]["explanation"]
+    assert exp["via_pick"] and exp["text"].startswith('Similar to your pick "Red Fort":')
+    assert "Shah Jahan" in exp["text"]
+    red = next(p for p in after if p["name"] == "Red Fort")
+    assert red["kg"]["explanation"]["text"] == "In your trip."
+
+
+def test_neighborhood():
+    from kg.retrieve import neighborhood
+    G = small_graph()
+    sub = neighborhood(G, "shah", depth=1)
+    assert set(sub) == {"shah", "red", "jama", "mughal"}
+    assert sub.graph["city_key"] == "city_delhi"
+    assert set(neighborhood(G, "shah", depth=2)) > set(sub)
+    assert neighborhood(G, "nobody", 1) is None
+
+
+def test_rerank_endpoint(api):
+    main, client, store = api
+    body = {"description": "", "places": google_places(), "selected_place_ids": ["g-red"]}
+    data = client.post("/api/kg/Delhi/rerank", json=body).get_json()
+    assert data["ranking"][0]["name"] == "Red Fort"          # the pick itself
+    assert data["ranking"][1]["name"] == "Jama Masjid"       # the most similar place
+    assert data["ranking"][1]["explanation"]["via_pick"]
+    assert client.post("/api/kg/Delhi/rerank", json={"places": "x"}).status_code == 400
+    assert client.post("/api/kg/Nowhere/rerank", json={"places": [], "selected_place_ids": []}).status_code == 404
+
+
+def test_graph_endpoint_focus(api):
+    main, client, store = api
+    data = client.get("/api/kg/Delhi?focus=shah&depth=1").get_json()
+    assert {n["id"] for n in data["nodes"]} == {"shah", "red", "jama", "mughal"}
+    assert client.get("/api/kg/Delhi?focus=nobody").status_code == 404
+    assert client.get("/api/kg/Delhi?depth=abc").status_code == 400

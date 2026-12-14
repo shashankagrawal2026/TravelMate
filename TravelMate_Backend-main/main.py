@@ -35,7 +35,8 @@ import threading
 import random
 from kg import KGBuilder, build_context, graph_to_json, get_kg_store
 from kg.interests import match_interests
-from kg.recommend import rank_places
+from kg.recommend import pick_seeds, rank_places
+from kg.retrieve import neighborhood
 from kg.sources import embed_texts
 from kg.store import report_is_complete
 
@@ -508,9 +509,39 @@ def kg_graph(city):
         return jsonify({"error": f"No knowledge graph for {city}"}), 404
     try:
         min_conf = float(request.args.get("min_confidence", 0))
+        depth = min(max(int(request.args.get("depth", 1)), 1), 3)
     except ValueError:
-        return jsonify({"error": "min_confidence must be a number"}), 400
+        return jsonify({"error": "min_confidence and depth must be numbers"}), 400
+    focus = request.args.get("focus")
+    if focus:
+        # ?focus=<node id>&depth=1: only the nodes around one node ("expand" in the graph view)
+        G = neighborhood(G, focus, depth)
+        if G is None:
+            return jsonify({"error": f"No node {focus} in the graph"}), 404
     return jsonify(graph_to_json(G, min_conf))
+
+@app.route("/api/kg/<city>/rerank", methods=["POST"])
+def kg_rerank(city):
+    """
+    Re-rank the places while the user builds the trip. The places already picked
+    become extra seeds, so places similar to them rise ("you picked two forts,
+    here is a third"). Body: {"description", "places": [...], "selected_place_ids": [...]}
+    """
+    data = request.get_json(silent=True) or {}
+    places = data.get("places")
+    picked = data.get("selected_place_ids") or []
+    if not isinstance(places, list) or not isinstance(picked, list):
+        return jsonify({"error": "Need a list 'places' and a list 'selected_place_ids'"}), 400
+    G = get_kg_store().load_city(city)
+    if G is None:
+        return jsonify({"error": f"No knowledge graph for {city}"}), 404
+    candidates = [{"place_id": str(p.get("place_id")), "name": str(p.get("name", "")),
+                   "rating": p.get("rating")} for p in places if isinstance(p, dict)]
+    seeds = match_interests(G, str(data.get("description") or ""), embed_fn=embed_texts)
+    seeds += pick_seeds(G, candidates, set(map(str, picked)))
+    ranked = rank_places(G, candidates, seeds, top_k=int(os.getenv("KG_TOP_K", "5")))
+    return jsonify({"interests": seeds,
+                    "ranking": [{"place_id": p["place_id"], "name": p["name"], **p["kg"]} for p in ranked]})
 
 @app.route("/api/place-photo", methods=["GET"])
 def place_photo():

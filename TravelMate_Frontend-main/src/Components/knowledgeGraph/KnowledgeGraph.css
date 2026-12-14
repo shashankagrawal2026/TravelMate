@@ -1,0 +1,193 @@
+/* Knowledge-graph view. Colours of marks live in KnowledgeGraph.js; text uses text inks only. */
+.kg {
+  --kg-text: #191919;
+  --kg-text-2: #666666;
+  --kg-surface: #ffffff;
+  --kg-hairline: #e3e3e3;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto 20px;
+  padding: 10px 14px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.97);   /* readable over the page's photo background */
+  color: var(--kg-text);
+  text-align: left;
+}
+
+.kg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 4px;
+  font-size: 0.9rem;
+}
+
+.kg-toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
+
+.kg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 4px 4px 10px;
+  font-size: 0.82rem;
+}
+
+.kg-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kg-ring {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--kg-text);
+}
+
+.kg-ring-dashed {
+  border: 1.5px dashed var(--kg-text);
+}
+
+.kg-line {
+  display: inline-block;
+  width: 22px;
+  border-top: 2px dashed var(--kg-text-2);
+}
+
+.kg-body {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
+}
+
+.kg-canvas {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid var(--kg-hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--kg-surface);
+}
+
+.kg-panel {
+  flex: 0 0 300px;
+  max-height: 560px;
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--kg-hairline);
+  border-radius: 8px;
+  background: var(--kg-surface);
+  font-size: 0.9rem;
+}
+
+.kg-tooltip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid var(--kg-hairline);
+  border-radius: 6px;
+  background: var(--kg-surface);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
+.kg-muted {
+  color: var(--kg-text-2);
+}
+
+.kg-type {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kg-text-2);
+}
+
+.kg-title {
+  margin: 2px 0 8px;
+  font-size: 1.2rem;
+}
+
+.kg-subtitle {
+  margin: 14px 0 4px;
+  font-weight: 600;
+}
+
+.kg-why {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #eef7f0;
+  color: #2f5d3a;
+}
+
+.kg-facts {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.kg-facts li {
+  margin-bottom: 6px;
+}
+
+.kg-uncertain {
+  opacity: 0.75;
+}
+
+.kg-evidence {
+  display: block;
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--kg-text-2);
+}
+
+.kg-button {
+  margin: 6px 0;
+  padding: 6px 14px;
+  border: none;
+  border-radius: 6px;
+  background: #1b64be;   /* 5.6:1 with white text */
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.kg-button-link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #1757ac;
+  text-decoration: underline;
+  font: inherit;
+  cursor: pointer;
+}
+
+.kg-message {
+  padding: 30px;
+  color: var(--kg-text-2);
+}
+
+@media (max-width: 800px) {
+  .kg-body {
+    flex-direction: column;
+  }
+  .kg-panel {
+    flex-basis: auto;
+  }
+}
+
+.kg-panel a {
+  color: #1757ac;
+}

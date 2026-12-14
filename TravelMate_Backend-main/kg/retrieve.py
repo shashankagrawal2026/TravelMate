@@ -90,6 +90,17 @@ def build_context(G, places, max_facts_per_place=8):
     return lines, len(found)
 
 
+def neighborhood(G, focus, depth=1):
+    """The part of the graph within `depth` hops of `focus` (in either direction)."""
+    import networkx as nx
+    if focus not in G:
+        return None
+    nodes = nx.single_source_shortest_path_length(G.to_undirected(as_view=True), focus, cutoff=depth)
+    sub = G.subgraph(nodes).copy()
+    sub.graph.update(G.graph)
+    return sub
+
+
 def graph_to_json(G, min_confidence=0.0):
     """Nodes and edges in a shape a frontend graph view can draw directly."""
     nodes = [{"id": n, **{k: v for k, v in d.items() if k != "cities"}} for n, d in G.nodes(data=True)]

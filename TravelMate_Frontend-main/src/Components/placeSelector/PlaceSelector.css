@@ -64,14 +64,96 @@
     color: gold;
   }
 /* Knowledge-graph explanations */
+/* View switch + interests, in one bar above the places (readable over the photo background) */
+.kg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 14px auto 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+}
+
 .interests-line {
-  margin: 10px 20px;
+  margin: 0;
   font-size: 0.95rem;
-  color: #2f5d3a;
+  color: #191919;
 }
 
 .why-details ul {
   margin: 4px 0 12px;
   padding-left: 20px;
   font-size: 0.9rem;
+}
+
+/* Cards / Knowledge graph switch */
+.view-switch {
+  display: inline-flex;
+  margin: 0;
+  border: 1px solid #c9c9c9;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.view-switch button {
+  padding: 6px 16px;
+  border: none;
+  background: #ffffff;
+  color: #191919;
+  font-size: 0.95rem;
+}
+
+.view-switch button.active {
+  background: #1b64be;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+/* Suggested next places (live, from the knowledge graph) */
+.suggestions {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto 14px;
+  padding: 10px 14px;
+  border: 1px solid #cfe5d5;
+  border-radius: 8px;
+  background: #f4faf6;
+  text-align: left;
+}
+
+.suggestions-title {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: #2f5d3a;
+}
+
+.suggestions ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 0.9rem;
+}
+
+.suggestions li span {
+  color: #555555;
+}
+
+.suggestions button {
+  padding: 2px 12px;
+  border: 1px solid #1b64be;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1b64be;
+  font-weight: 600;
 }

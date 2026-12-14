@@ -170,7 +170,7 @@ class KGBuilder:
         errors = []
         resolver = EntityResolver()
         facts = defaultdict(lambda: {"sources": set(), "evidence": []})
-        rejected = {"wikidata": Counter(), "gemini": Counter()}
+        rejected = defaultdict(Counter)   # provider -> reason -> count
 
         def add_fact(s_key, relation, o_key, source, evidence=None):
             s_type = resolver.entities[s_key]["type"]
@@ -206,14 +206,14 @@ class KGBuilder:
         city_page, place_pages = pages[0], pages[1:]
 
         # 3a. One Wikidata entity may belong to one Google place only (the closest name)
+        city_qid = (city_page or {}).get("qid")
         owner = {}
         for i, (p, w) in enumerate(zip(places, place_pages)):
-            if w and w.get("qid"):
+            if w and w.get("qid") and w["qid"] != city_qid:
                 score = _name_similarity(p["name"], w.get("title"))
                 if w["qid"] not in owner or score > owner[w["qid"]][1]:
                     owner[w["qid"]] = (i, score)
 
-        city_qid = (city_page or {}).get("qid")
         wanted = [w["qid"] for w in place_pages if w and w.get("qid")] + ([city_qid] if city_qid else [])
         wd = self._safe(errors, "wikidata_entities", self.entities_fn, wanted, default={}) or {}
 
@@ -229,7 +229,11 @@ class KGBuilder:
             qid = (w or {}).get("qid")
             entity = wd.get(qid) if qid else None
             status = "none"
-            if qid and owner.get(qid, (None,))[0] != i:
+            if qid and qid == city_qid:
+                # Wikipedia had no page for this place and returned the city's page
+                # (e.g. "Taj View Point ADA" -> "Agra"): keep it a place, without that link
+                status, qid, entity, w = "city_page", None, None, None
+            elif qid and owner.get(qid, (None,))[0] != i:
                 status, qid, entity, w = "duplicate", None, None, None
             elif qid:
                 coords = (w.get("lat"), w.get("lng")) if w.get("lat") is not None else (

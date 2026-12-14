@@ -23,6 +23,8 @@ from .schema import RELATIONS
 
 PPR_ALPHA = float(os.getenv("KG_PPR_ALPHA", "0.5"))  # 0.5 keeps the walk close to the seeds
 MAX_PATH_HOPS = 3
+PICK_METHOD = "picked"   # seeds made from places the user put in the trip
+PICK_WEIGHT = float(os.getenv("KG_PICK_WEIGHT", "0.7"))  # a pick counts a bit less than a typed interest
 HOP_PENALTY = 0.3      # extra cost per hop, so short explanations win
 
 
@@ -128,6 +130,7 @@ def path_facts(G, path):
         u, v, d = found
         rel = d["relation"]
         facts.append({
+            "from_id": u, "to_id": v,
             "from": G.nodes[u].get("name", u), "relation": rel, "to": G.nodes[v].get("name", v),
             "label": RELATIONS[rel].description if rel in RELATIONS else rel,
             "confidence": d.get("confidence"), "sources": d.get("sources", []),
@@ -159,22 +162,47 @@ def explain(G, H, place_node, seeds):
         strength = s["weight"] * math.exp(-dist[node])
         if best is None or strength > best[0]:
             best = (strength, node)
-    if direct and (best is None or direct["weight"] >= best[0]):
+    if direct and (best is None or direct["weight"] >= best[0] or direct["method"] == PICK_METHOD):
         named = normalize_name(direct["phrase"]) == normalize_name(direct["name"])
-        text = (f'You asked for "{direct["phrase"]}".' if named
-                else f'Its name matches your interest "{direct["phrase"]}".')
+        if direct["method"] == PICK_METHOD:
+            text = "In your trip."
+        elif named:
+            text = f'You asked for "{direct["phrase"]}".'
+        else:
+            text = f'Its name matches your interest "{direct["phrase"]}".'
         return {"interest": direct["phrase"], "matched": direct["name"], "matched_type": direct["type"],
-                "strength": direct["weight"], "path": [], "text": text}
+                "strength": direct["weight"], "path": [], "text": text, "via_pick": direct["method"] == PICK_METHOD}
     if best is None:
         return None
     strength, seed_node = best
     s = seed_by_node[seed_node]
     facts = path_facts(G, list(reversed(paths[seed_node])))   # seed -> place reads better
     sentence = "; ".join(f'{f["from"]} {f["label"]} {f["to"]}' for f in facts)
-    same = s["phrase"].lower() == (s["name"] or "").lower()
-    text = f'Matches your interest "{s["phrase"]}"' + ("" if same else f' ({s["name"]})') + f": {sentence}."
+    if s["method"] == PICK_METHOD:
+        text = f'Similar to your pick "{s["name"]}": {sentence}.'
+    else:
+        same = s["phrase"].lower() == (s["name"] or "").lower()
+        text = f'Matches your interest "{s["phrase"]}"' + ("" if same else f' ({s["name"]})') + f": {sentence}."
     return {"interest": s["phrase"], "matched": s["name"], "matched_type": s["type"],
-            "strength": round(strength, 4), "path": facts, "text": text}
+            "strength": round(strength, 4), "path": facts, "text": text,
+            "via_pick": s["method"] == PICK_METHOD}
+
+
+def pick_seeds(G, places, picked_place_ids):
+    """
+    Seeds for the places the user already put in the trip. Walks restarting at
+    them reach similar places: pick two forts, and other forts rise.
+    """
+    index = place_index(G)
+    seeds = []
+    for p in places:
+        if p.get("place_id") in picked_place_ids:
+            node = find_place_node(index, p)
+            if node is not None:
+                d = G.nodes[node]
+                seeds.append({"node": node, "name": d.get("name"), "type": d.get("type"),
+                              "weight": PICK_WEIGHT, "phrase": d.get("name"), "method": PICK_METHOD})
+    return seeds
 
 
 def rank_places(G, places, seeds, top_k=5):
